@@ -78,6 +78,8 @@ The [release workflow](.github/workflows/release.yml) is separate from applicati
 
 The native applications and their installation evidence are preserved in build 49258670128. The Mac disk image and two clean installations still need to run. Check the recovery run, verify the original and recovered downloads together and publish only when all 16 jobs have succeeded across the two runs. Then check the immutable release, update download links, fast-forward the default branch and put the successor notice at the beginning of both Hello Needle README copies.
 
+[Mac packaging and clean installation run 49272708577](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49272708577) started at `7b45e7042bfedffacb945075adc06bd1ecf5ef37`. The [recovery request](.github/mac-source.json) selects build 49258670128 and its original source. Check the three jobs before selecting any downloads.
+
 ## Repository file map
 
 This edition lists all 215 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
