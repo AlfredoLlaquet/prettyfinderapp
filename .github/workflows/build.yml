@@ -27,11 +27,9 @@ env:
 
 jobs:
   macos:
-    if: "!contains(github.event.head_commit.message, '[Linux only]')"
     uses: ./.github/workflows/macos.yml
 
   windows:
-    if: "!contains(github.event.head_commit.message, '[Linux only]')"
     uses: ./.github/workflows/windows.yml
 
   linux:
@@ -71,7 +69,6 @@ jobs:
           if-no-files-found: error
 
   freebsd:
-    if: "!contains(github.event.head_commit.message, '[Linux only]')"
     name: FreeBSD ${{ matrix.release }} amd64, pkg and native X11
     strategy:
       fail-fast: false

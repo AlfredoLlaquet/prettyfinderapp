@@ -90,13 +90,13 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           flatpak --system remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          bash packaging/flatpak/build.sh "$RUNNER_TEMP/packages" input/*.tar.gz
+          bash packaging/flatpak/build.sh "$GITHUB_WORKSPACE/packages" input/*.tar.gz
+          cd packages
+          sha256sum -- *.flatpak *-Linux-Flatpak-Sources.tar.xz > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flatpak-packages
-          path: |
-            ${{ runner.temp }}/packages/*.flatpak
-            ${{ runner.temp }}/packages/*-Linux-Flatpak-Sources.tar.xz
+          path: packages/
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -114,6 +114,12 @@ jobs:
         with:
           name: flatpak-packages
           path: packages
+      - name: Verify the two downloaded Linux files
+        working-directory: packages
+        run: |
+          test -s PrettyFinder-*-Linux-x86_64.flatpak
+          test -s PrettyFinder-*-Linux-Flatpak-Sources.tar.xz
+          sha256sum --check SHA256SUMS
       - name: Check document search, preview and preservation without the build SDK
         run: |
           sources=/etc/apt/sources.list.d/ubuntu.sources
@@ -126,7 +132,7 @@ jobs:
             export XDG_RUNTIME_DIR
           fi
           flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          xvfb-run -a dbus-run-session -- bash packaging/flatpak/test-install.sh \
+          xvfb-run -a dbus-run-session -- bash -x packaging/flatpak/test-install.sh \
             packages/*.flatpak "$RUNNER_TEMP/flatpak-install-evidence"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
