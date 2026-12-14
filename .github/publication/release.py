@@ -383,6 +383,40 @@ def verify_uploaded(files, assets, complete=True):
                 f"GitHub reports different contents for {name}.")
 
 
+def release_record(tag, title, revision, draft_id=None, after_create=False):
+    """Wait for a new draft to appear. Stop if GitHub reports a different release."""
+    require(draft_id is None or (type(draft_id) is int and draft_id > 0), "Invalid release number.")
+    for delay in ((0, 2, 4, 8, 16) if after_create else (0,)):
+        if delay:
+            time.sleep(delay)
+        if draft_id is not None:
+            record = api(f"releases/{draft_id}")
+            require(record["id"] == draft_id and record["tag_name"] == tag, "Unexpected release number or tag.")
+        else:
+            matches = [r for r in api("releases?per_page=100") if r["tag_name"] == tag]
+            require(len(matches) <= 1, "Several releases use the same tag.")
+            if not matches:
+                continue
+            record = matches[0]
+        require(record["target_commitish"] == revision and record["name"] == title
+                and not record["prerelease"], "Wrong release target, title or status.")
+        return record
+    require(not after_create, "GitHub has not listed the new draft. Check the release before retrying.")
+    return None
+
+
+def verify_draft_files(files, assets):
+    """Retry a missing upload, but reject an unexpected or different file immediately."""
+    for delay in (0, 2, 4, 8, 16):
+        if delay:
+            time.sleep(delay)
+        rows = assets()
+        verify_uploaded(files, rows, complete=False)
+        if len(rows) == len(files):
+            return
+    verify_uploaded(files, rows)
+
+
 def publish(version, revision, run, mac_run=None):
     tag = "v" + version
     inventory = read_checksums(DIST / "SHA256SUMS")
@@ -396,24 +430,20 @@ def publish(version, revision, run, mac_run=None):
                         "--signer-workflow", f"{REPOSITORY}/.github/workflows/release.yml",
                         "--source-digest", os.environ["GITHUB_SHA"]], check=True)
 
-    def state():
-        matches = [r for r in api("releases?per_page=100") if r["tag_name"] == tag]
-        require(len(matches) <= 1, "Several releases use the same tag.")
-        return matches[0] if matches else None
-
     text = notes(version, revision, run, mac_run)
     title = f"Pretty Finder™ {version}"
     path = Path("release-notes.md")
     path.write_text(text, encoding="utf-8")
-    record = state()
+    draft_id = json.loads(CANDIDATE.read_text()).get("draft_id")
+    record = release_record(tag, title, revision, draft_id)
     if not record:
         require(not command("git", "tag", "--list", tag), "The tag already exists without a matching release.")
         subprocess.run(["gh", "release", "create", tag, "--draft", "--target", revision,
                         "--title", title, "--notes-file", path], check=True)
-        record = state()
-    require(record and record["target_commitish"] == revision and record["name"] == title
-            and not record["prerelease"], "Wrong release target, title or status.")
+        record = release_record(tag, title, revision, after_create=True)
     release_id = record["id"]
+    require((record.get("body") or "").strip().splitlines() == text.strip().splitlines(),
+            "The release notes differ from the verified draft.")
 
     def assets():
         return api(f"releases/{release_id}/assets?per_page=100")
@@ -430,10 +460,9 @@ def publish(version, revision, run, mac_run=None):
             subprocess.run(["gh", "release", "upload", tag, DIST / name], check=True)
         flags = ["--clobber"] if len(prior) != len(uploaded) else []
         subprocess.run(["gh", "release", "upload", tag, bundle, *flags], check=True)
-        verify_uploaded(files, assets())
-        record = state()
-        require(record["draft"] and record["target_commitish"] == revision
-                and record["body"].strip().splitlines() == text.strip().splitlines(),
+        verify_draft_files(files, assets)
+        record = release_record(tag, title, revision, release_id)
+        require(record["draft"] and record["body"].strip().splitlines() == text.strip().splitlines(),
                 "The draft target or description has changed.")
         subprocess.run(["gh", "release", "edit", tag, "--draft=false", "--latest"], check=True)
     else:

@@ -158,6 +158,41 @@ class ReleaseChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inventory"):
                 release.verify_runtime_sources(paths, cpu)
 
+    def test_draft_visibility_and_identity(self):
+        title, tag, commit = "Pretty Finder™ 0.5.0", "v0.5.0", self.plan["source"]
+        row = dict(id=45, name=title, tag_name=tag, target_commitish=commit, prerelease=False)
+        with patch.object(release.time, "sleep") as pause, patch.object(release, "api") as lookup:
+            lookup.side_effect = [[], [], [row]]
+            self.assertEqual(release.release_record(tag, title, commit, after_create=True), row)
+            self.assertEqual(pause.call_count, 2)
+            lookup.side_effect = None
+            lookup.return_value = []
+            self.assertIsNone(release.release_record(tag, title, commit))
+            with self.assertRaisesRegex(ValueError, "not listed"):
+                release.release_record(tag, title, commit, after_create=True)
+            lookup.return_value = row
+            self.assertEqual(release.release_record(tag, title, commit, 45), row)
+            lookup.assert_called_with("releases/45")
+            for change in (dict(id=46), dict(name="Other"), dict(tag_name="v9"),
+                           dict(target_commitish="b" * 40), dict(prerelease=True)):
+                lookup.return_value = dict(row, **change)
+                with self.assertRaises(ValueError):
+                    release.release_record(tag, title, commit, 45)
+
+    def test_draft_must_list_every_upload(self):
+        assets = [{"name": "first", "size": 10, "digest": "sha256:" + "a" * 64, "state": "uploaded"}]
+        files = {"first": (10, "a" * 64)}
+        with patch.object(release.time, "sleep") as pause:
+            responses = iter([[], assets])
+            release.verify_draft_files(files, lambda: next(responses))
+            pause.assert_called_once_with(2)
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                release.verify_draft_files(files, lambda: [])
+            pause.reset_mock()
+            with self.assertRaisesRegex(ValueError, "different contents"):
+                release.verify_draft_files(files, lambda: [dict(assets[0], size=20)])
+            pause.assert_not_called()
+
     def test_uploaded_bytes(self):
         files = {"first": (10, "a" * 64), "second": (13, "b" * 64)}
         assets = [{"name": name, "size": size, "digest": "sha256:" + digest, "state": "uploaded"}
