@@ -2,7 +2,7 @@
 
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
-You remember writing about a night train. Was it in a letter, a chapter you cut from a novel, or a note you saved from the web? Give Pretty Finder™ a folder and the words `night train`. You can read each passage where you wrote it, even if you no longer remember what you called the document.
+You remember writing about a night train. Was it in a letter, a chapter you cut from a novel, or a note you saved from the web? Give Pretty Finder™ a folder and the words `night train`. You can read each passage in its original context, even if you no longer remember what you called the document.
 
 Pretty Finder searches files on your computer. You can use it in English or Spanish on FreeBSD, Linux, Windows, and macOS. Version 0.5.0 is the first release under the new name. It succeeds [Hello Needle](https://github.com/AlfredoLlaquet/helloneedle).
 
@@ -45,9 +45,15 @@ Pretty Finder searches files on your computer. You can use it in English or Span
 
 ## Install Pretty Finder
 
-Choose the download for your system. The names `amd64`, `x86_64`, and `x64` all refer to the same family of 64-bit processors made by Intel, AMD, and others. On FreeBSD or Linux, open Terminal from the applications menu and run `uname -m` to see your processor type.
+Choose the download for your system. You can [check your download](#check-a-download) before running the installer. The names `amd64`, `x86_64`, and `x64` all refer to the same family of 64-bit processors made by Intel, AMD, and others. On FreeBSD or Linux, open Terminal from the applications menu and run `uname -m` to see your processor type.
 
-You can find the packages and matching source archives on the [releases page](https://github.com/AlfredoLlaquet/prettyfinderapp/releases).
+| System | Download 0.5.0 |
+| --- | --- |
+| FreeBSD 14.4 and 14.5, amd64 | [FreeBSD 14 package](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/download/v0.5.0/prettyfinder-0.5.0-FreeBSD-14-amd64.pkg) |
+| FreeBSD 15.1, amd64 | [FreeBSD 15 package](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/download/v0.5.0/prettyfinder-0.5.0-FreeBSD-15-amd64.pkg) |
+| Linux, x86_64 | [Flatpak](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/download/v0.5.0/PrettyFinder-0.5.0-Linux-x86_64.flatpak) |
+| Windows 10 and 11, x64, or Windows 11 on Arm | [Windows installer](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/download/v0.5.0/PrettyFinder-0.5.0-Windows-x64-Setup.exe) |
+| macOS 15 or later, Intel or Apple silicon | [Universal disk image](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/download/v0.5.0/PrettyFinder-0.5.0-macOS-Universal.dmg) |
 
 You can keep Hello Needle installed. Pretty Finder has its own program name, icon, and preferences. You can search the same documents immediately. You don't need to move or convert them.
 
@@ -63,13 +69,13 @@ For FreeBSD 14, run the following command.
 pkg install ./prettyfinder-0.5.0-FreeBSD-14-amd64.pkg
 ```
 
-For FreeBSD 15, run this command instead.
+For FreeBSD 15, run the following command.
 
 ```sh
 pkg install ./prettyfinder-0.5.0-FreeBSD-15-amd64.pkg
 ```
 
-The prefix `./` tells `pkg` where to find the downloaded package. It gets any missing libraries and PDF tools from your configured package repositories. Back in your regular desktop account, choose **Pretty Finder** from the applications menu or type `prettyfinder` in Terminal. To start in your Documents folder, type `prettyfinder "$HOME/Documents"`.
+The prefix `./` tells `pkg` to look for the package in the current directory. The package manager gets any missing libraries and PDF tools from your configured package repositories. Back in your regular desktop account, choose **Pretty Finder** from the applications menu or type `prettyfinder` in Terminal. To start in your Documents folder, type `prettyfinder "$HOME/Documents"`.
 
 ### Linux
 
@@ -101,7 +107,7 @@ Pretty Finder carries a local signature. It has no Developer ID signature or App
 
 ### Check a download
 
-Download `SHA256SUMS` from the [release page](https://github.com/AlfredoLlaquet/prettyfinderapp/releases). Open the checksum list in a text editor. Each line contains a number followed by a filename. Find the line for your download. To calculate the SHA-256 checksum of the file you received, open a terminal in the folder where you saved it. On Windows, open the folder in File Explorer, type `powershell` in the address bar, and press **Enter**.
+Download [SHA256SUMS](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/download/v0.5.0/SHA256SUMS) from the [release page](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/tag/v0.5.0). Open the checksum list in a text editor. Each line contains a number followed by a filename. Find the line for your download. To calculate the SHA-256 checksum of the file you received, open a terminal in the folder where you saved it. On Windows, open the folder in File Explorer, type `powershell` in the address bar, and press **Enter**.
 
 | System | Command to run in the download folder |
 | --- | --- |
@@ -134,7 +140,7 @@ Removing Pretty Finder leaves your documents alone. An installation of Hello Nee
 
 ![Pretty Finder highlights “night train” in the second paragraph of a Word for DOS letter while listing matches in eight files.](docs/letters-from-madrid.png)
 
-In this example, the same search found a letter in a Word for DOS file, an entry in an HTML diary, and a train timetable. Notice the warning at the bottom. The reader recovered the text of the letter but has reservations about the old format. **Details…** tells you which file needs a closer look.
+In this example, the same search found a letter in a Word for DOS file, an entry in an HTML diary, and a train timetable. Notice the warning at the bottom. Pretty Finder recovered the text of the letter, but the old Word format left some of the wording in doubt. **Details…** tells you which file needs a closer look.
 
 ### Pause, resume, or cancel
 
@@ -251,7 +257,7 @@ sudo /opt/local/bin/port install git cmake ninja rust cargo python313 sqlite3 qt
 
 ### Get the source
 
-Download the `prettyfinder-0.5.0-source-…tar.gz` archive from the [releases page](https://github.com/AlfredoLlaquet/prettyfinderapp/releases) and extract it. Open a terminal in the extracted folder containing `CMakeLists.txt` and `SOURCE-REVISION.txt`. The archive includes the Rust dependencies for offline builds. Continue with [Compile and start the application](#compile-and-start-the-application).
+[Download the complete source archive](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/download/v0.5.0/prettyfinder-0.5.0-source-282eea40ca9e61bb3eb76a763f57a80651ba7c46.tar.gz) and extract it. Open a terminal in the extracted folder containing `CMakeLists.txt` and `SOURCE-REVISION.txt`. The archive includes the Rust dependencies for offline builds. Continue with [Compile and start the application](#compile-and-start-the-application).
 
 To get a Git checkout instead, open a terminal in the folder where you want to keep the project. Git creates a new folder called `prettyfinderapp`. The following commands select the source for this release.
 
@@ -369,15 +375,17 @@ The [main build instructions](CMakeLists.txt) require CMake 3.21, C++17, Qt 6.4 
 
 The file `RSC_PrettyFinder_logo.png` carries the trademark sign. The [desktop icon](desktop/qt/RSC_PrettyFinder_ico.png) leaves that sign off so it remains readable at small sizes. Qt scales the original for each size. Windows and macOS get their own icon containers. Flatpak exports sizes from 16 through 512 pixels.
 
-The release page also supplies the sources for libraries shipped with the Linux, Windows, and macOS packages. On macOS, each processor has its own set of library sources. If a tar archive is split, put all its numbered parts for one processor in a folder and concatenate them in numerical order before extracting it. For example, on an Apple silicon Mac, open Terminal in that folder and run `cat PrettyFinder-0.5.0-macOS-arm64-Runtime-Sources.tar.part* > arm64-sources.tar` followed by `tar -xf arm64-sources.tar`.
+The [0.5.0 release page](https://github.com/AlfredoLlaquet/prettyfinderapp/releases/tag/v0.5.0) includes the source code for the libraries shipped with the Linux, Windows, and macOS packages. Choose the archive labeled `Flatpak-Sources` for Linux or `Windows-x64-Runtime-Sources` for Windows. The Mac app includes libraries for both processors. The two Mac source archives have `arm64` for Apple silicon or `x86_64` for Intel in their names. Download both to study the entire universal application.
 
 ### How we tested the reader and desktop
 
-We ran Hello Needle 1.2.0 with Antiword 0.37 and Pretty Finder 0.5.0 on the same six Word examples. Both found the requested passages in three Word 97 files and a DOS document. The other two cases placed the words in separate parts of each document. In the early Windows example Pretty Finder found `Hello Done.` and in the Word 95 example it found `Keep now`. It reported a warning for each recovery. Hello Needle reported both formats as unsupported. These six examples test particular layouts. They cannot establish how often an arbitrary old document will be recoverable.
+We ran Hello Needle 1.2.0 with Antiword 0.37 and Pretty Finder 0.5.0 on the same six Word examples. Both found the requested passages in three Word 97 files and a DOS document. The other two cases placed the words in separate parts of each document. Pretty Finder found `Hello Done.` in the early Windows example and `Keep now` in the Word 95 example. It reported a warning for each recovery. Hello Needle reported both formats as unsupported. These six examples test particular layouts. They cannot establish how often an arbitrary old document will be recoverable.
 
 The tests exercise accented letters, non-Latin characters, old revisions, empty results, inaccessible files, parallel searches, long lines, page numbers, and matches split across formatting changes. We checked 100,001 occurrences and 490 distinct file errors. We also checked that a pause stops the flow of results, resuming preserves each occurrence exactly once, and canceling a paused search lets the worker exit.
 
-To repeat the tests, build the application as described above. From the source folder run the following commands. Use `python3.13` on macOS if that is the Python command MacPorts installed, and add `.exe` to the worker filename on Windows.
+To repeat the tests, build the application as described above. Run the tests from the source folder in a graphical desktop session. On Linux and FreeBSD use an X11 session. The last command opens windows and tests the folder chooser. On Windows and macOS the tests can temporarily change the system appearance, so use a separate test account.
+
+Use `python3.13` on macOS if that is the Python command MacPorts installed, and add `.exe` to the worker filename on Windows.
 
 ```sh
 cargo test --locked --workspace --manifest-path bridge/Cargo.toml
@@ -386,8 +394,10 @@ python3 -m unittest discover -s tools/tests
 ctest --test-dir build-qt --output-on-failure
 ```
 
-Run the last command in a graphical desktop session. On Linux and FreeBSD use an X11 session. The desktop tests open windows and inspect the folder chooser. On a disposable Windows or Mac test account they can also change the system appearance temporarily. The results and screenshots go in `build-qt/gui-evidence`. The [test driver](tests/desktop/gui_matrix.py) distinguishes supplementary tests that draw windows in memory from tests on a real desktop.
+The results and screenshots go in `build-qt/gui-evidence`. The [test driver](tests/desktop/gui_matrix.py) distinguishes supplementary tests that draw windows in memory from tests on a real desktop.
 
-[The build and installation tests](.github/workflows/build.yml) cover FreeBSD 14.4, 14.5, and 15.1, a Linux desktop and Flatpak installation, Windows Server 2025 x64 and Windows 11 on Arm, and macOS 15 on both processors. The Windows checks use x64 emulation on Arm. We have no results from a Windows 10 desktop or an x64 Windows 11 desktop. The installer tests compare the sample documents before and after the search.
+[The original build](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128) passed 13 jobs. We tested on FreeBSD 14.4, 14.5, and 15.1, a Linux desktop, a clean Flatpak installation, Windows Server 2025 x64, Windows 11 on Arm, and macOS 15 on both Intel and Apple silicon. Windows 11 on Arm ran the x64 installer and application through emulation. We did not test on a Windows 10 desktop or an x64 Windows 11 desktop.
+
+GitHub marked the original run as failed after it could not assign a Mac to assemble the disk image. Both Mac builds had already passed their tests. In a [separate run](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49272708577), an Intel Mac verified the checksums of those two builds and assembled the universal application. Two clean Macs installed the same disk image, one running macOS 15.8.3 on Intel and the other running macOS 27.0.1 on Apple silicon. Both passed the desktop, PDF, and Word tests. The installer tests compare the sample documents before and after the search.
 
 [Project history and file map](BETTER_AGENTS.md) · [Reader regression cases](tests/desktop/acwrd2tx_checks.py) · [Installer checks](tests/installer/runtime-check.py) · [License inventory](NOTICE.md)
