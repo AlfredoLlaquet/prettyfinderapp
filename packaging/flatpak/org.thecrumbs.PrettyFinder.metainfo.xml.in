@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.thecrumbs.PrettyFinder</id>
+  <name>Pretty Finder™</name>
+  <summary>Find a passage in your documents and read it in context</summary>
+  <summary xml:lang="es">Busca un pasaje en tus documentos y léelo en contexto</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="org.thecrumbs"><name>Alfredo Llaquet-Alsina</name></developer>
+  <description>
+    <p>Choose a folder and search your documents for a word, a phrase, or a regular expression.
+    Select a match to read the paragraph, see the spreadsheet cell, or find the words on a PDF page.
+    Pretty Finder™ searches locally and leaves your original documents untouched.</p>
+    <p xml:lang="es">Elige una carpeta y busca una palabra, una frase o una expresión regular en tus documentos.
+    Selecciona una coincidencia para leer el párrafo, ver la celda de la hoja de cálculo o localizar el texto en
+    una página de un PDF. Pretty Finder™ busca en tu equipo y deja los documentos originales intactos.</p>
+  </description>
+  <launchable type="desktop-id">org.thecrumbs.PrettyFinder.desktop</launchable>
+  <url type="homepage">https://github.com/AlfredoLlaquet/prettyfinderapp</url>
+  <releases><release version="@VERSION@" date="@DATE@"/></releases>
+  <content_rating type="oars-1.1"/>
+</component>

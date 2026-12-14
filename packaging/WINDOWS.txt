@@ -1,0 +1,59 @@
+Pretty Finder™ 0.5.0 for Windows
+
+Install Pretty Finder
+
+On Windows 10 version 1903 or later, or Windows 11, double-click
+PrettyFinder-0.5.0-Windows-x64-Setup.exe. Choose English or Spanish and
+follow the instructions. The installer adds Pretty Finder to the Start
+menu for your Windows account. You can also ask for a desktop shortcut.
+Windows 11 on Arm runs the x64 program through emulation.
+
+Open the Start menu, type Pretty Finder and choose the application.
+Select a folder, enter a word you know appears in a document in that
+folder and press Enter. Choose a match to see the passage.
+
+To see where the installer put the program, press Windows+R, enter
+%LOCALAPPDATA%\Programs\Pretty Finder and press Enter. If you chose
+another folder during setup, open that folder instead. Double-click
+prettyfinder.exe there to start the application. Keep the files and
+subfolders together. The launcher needs them to start the program.
+
+Update, repair or remove Pretty Finder
+
+Close Pretty Finder before updating. Run the new installer to update
+the application or run the same installer again to repair it.
+
+To remove Pretty Finder, open Settings and choose Apps. On Windows 10,
+open Apps & features. On Windows 11, open Installed apps. Find Pretty
+Finder in the list and choose Uninstall. Hello Needle has its own entry
+and can stay installed.
+
+What the installer includes
+
+Pretty Finder uses Qt to display the window and SQLite to store search
+results temporarily. Poppler reads text and displays pages from PDF
+files. The search engine reads Word 97–2003 documents directly. It
+includes the AcWrd2Tx library for older Word documents. Updating Pretty
+Finder updates the bundled reader when a new release includes a newer
+version. The installer leaves any separate AcWrd2Tx installation alone.
+
+Open share\doc\prettyfinder inside the installation folder for the
+licenses, credits and component versions. The download page at
+https://github.com/AlfredoLlaquet/prettyfinderapp/releases/tag/v0.5.0
+also offers the source code. The project source archive includes the
+Rust libraries and installer scripts. PrettyFinder-0.5.0-Windows-x64-Runtime-Sources.zip
+contains the source code and build instructions for the Windows libraries
+and PDF tools that come with the installer.
+
+If you built Pretty Finder from source
+
+The regular installer supplies its own libraries. If you compiled the
+program yourself with MSYS2 and installed it using CMake, leave the
+MSYS2 packages you used to build the program installed. The launcher
+looks in C:\msys64\ucrt64\bin for the Qt libraries by default.
+
+If you installed MSYS2 elsewhere, open the MSYS2 UCRT64 terminal and
+start prettyfinder.exe from there. To launch the program from File
+Explorer instead, set the PRETTYFINDER_UCRT64 environment variable for
+your Windows account to the full path of your ucrt64 folder. For
+example, enter D:\msys64\ucrt64 if you installed MSYS2 on drive D.

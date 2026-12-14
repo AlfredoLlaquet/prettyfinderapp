@@ -1,0 +1,12 @@
+[package]
+name = "acwrd2tx"
+version = "0.0.2"
+edition = "2021"
+rust-version = "1.80"
+license = "BSD-2-Clause"
+description = "Read plain text from legacy Microsoft Word documents"
+repository = "https://github.com/AlfredoLlaquet/AcWrd2Tx"
+publish = false
+
+[lib]
+crate-type = ["rlib"]

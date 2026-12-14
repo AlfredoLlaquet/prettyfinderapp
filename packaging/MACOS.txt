@@ -1,0 +1,28 @@
+Pretty Finder™ for macOS
+
+Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+
+Install Pretty Finder
+
+The same disk image works on Macs with Intel processors and Apple silicon. Open the disk image in Finder. Drag Pretty Finder to the Applications shortcut. Eject the disk image and open Pretty Finder from Applications.
+
+To install with the keyboard, select Pretty Finder in the disk image and press Command+C. Press Shift+Command+A to open Applications, then Command+V to copy the app there.
+
+The app includes the libraries and programs it needs to search and preview documents. The search engine includes the AcWrd2Tx library for older Word documents. Installing Pretty Finder leaves any separate copy of AcWrd2Tx alone.
+
+Opening Pretty Finder for the first time
+
+The project signs the app locally. Apple has neither verified the developer’s identity nor notarized this app. If macOS prevents you from opening Pretty Finder, confirm that you downloaded the disk image from the project’s release page and consult Apple’s guidance.
+
+https://github.com/AlfredoLlaquet/prettyfinderapp/releases
+https://support.apple.com/en-us/102445
+
+Update or remove Pretty Finder
+
+To update, quit Pretty Finder and copy the new app into Applications. When Finder asks about the previous copy, choose Replace. To remove Pretty Finder, quit the app and move it from Applications to the Trash. Your documents and preferences stay where they are. Hello Needle is a separate app.
+
+Licenses and sources
+
+The LICENSE file on the disk contains the GNU General Public License. Pretty Finder uses version 3 only. Choose Help > Licenses in the app to read the credits and notices offline.
+
+To see the complete license texts and build records, open Applications in Finder. Control-click Pretty Finder, choose Show Package Contents and open Contents > Resources > licenses. The architectures folder contains separate records for Apple silicon (arm64) and Intel (x86_64). The release page provides the matching source code for the application and its bundled components.

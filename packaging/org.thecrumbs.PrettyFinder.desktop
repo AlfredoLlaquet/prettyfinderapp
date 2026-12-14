@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pretty Finder™
+Comment=Search inside local documents
+Comment[es]=Buscar en el contenido de documentos locales
+Exec=prettyfinder
+Icon=prettyfinder
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=search;files;documents;

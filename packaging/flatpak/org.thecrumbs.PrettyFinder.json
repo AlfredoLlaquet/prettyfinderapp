@@ -1,0 +1,74 @@
+{
+  "app-id": "org.thecrumbs.PrettyFinder",
+  "runtime": "org.kde.Platform",
+  "runtime-version": "6.11",
+  "sdk": "org.kde.Sdk",
+  "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+  "command": "prettyfinder",
+  "branch": "stable",
+  "rename-icon": "prettyfinder",
+  "separate-locales": false,
+  "finish-args": [
+    "--share=ipc",
+    "--socket=fallback-x11",
+    "--socket=wayland",
+    "--device=dri",
+    "--filesystem=host:ro"
+  ],
+  "modules": [
+    {
+      "name": "poppler-data",
+      "buildsystem": "simple",
+      "build-commands": [
+        "make install prefix=/app",
+        "install -Dm644 -t /app/share/doc/prettyfinder/LICENSES/native/poppler-data COPYING COPYING.adobe COPYING.gpl2 README"
+      ],
+      "cleanup": ["/share/pkgconfig"],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://poppler.freedesktop.org/poppler-data-0.4.12.tar.gz",
+          "sha256": "c835b640a40ce357e1b83666aabd95edffa24ddddd49b8daff63adb851cdab74"
+        }
+      ]
+    },
+    {
+      "name": "poppler",
+      "buildsystem": "simple",
+      "build-commands": [
+        "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app -DBUILD_SHARED_LIBS=OFF -DENABLE_BOOST=OFF -DENABLE_CPP=OFF -DENABLE_GLIB=OFF -DENABLE_QT5=OFF -DENABLE_QT6=OFF -DENABLE_NSS3=OFF -DENABLE_GPGME=OFF -DENABLE_LIBCURL=OFF -DENABLE_LIBTIFF=OFF -DENABLE_UTILS=ON",
+        "cmake --build build --parallel \"$FLATPAK_BUILDER_N_JOBS\" --target pdftotext pdftoppm pdfinfo",
+        "install -Dm755 -t /app/bin build/utils/pdftotext build/utils/pdftoppm build/utils/pdfinfo",
+        "install -Dm644 -t /app/share/doc/prettyfinder/LICENSES/native/poppler COPYING COPYING3 README-XPDF README.contributors"
+      ],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://poppler.freedesktop.org/poppler-26.12.0.tar.xz",
+          "sha256": "1c15f3b4ce790e30bc3c4d32d98efb068a4d48701820ea377d257ced083be024"
+        }
+      ]
+    },
+    {
+      "name": "prettyfinder",
+      "buildsystem": "simple",
+      "build-options": {
+        "prepend-path": "/usr/lib/sdk/rust-stable/bin",
+        "env": {
+          "CARGO_NET_OFFLINE": "true",
+          "CARGO_HOME": "/run/build/prettyfinder/cargo-home"
+        }
+      },
+      "build-commands": [
+        "cargo --version && rustc --version",
+        "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app -DBUILD_TESTING=OFF",
+        "cmake --build build --parallel \"$FLATPAK_BUILDER_N_JOBS\"",
+        "cmake --install build",
+        "install -Dm644 packaging/flatpak/org.thecrumbs.PrettyFinder.metainfo.xml /app/share/metainfo/org.thecrumbs.PrettyFinder.metainfo.xml"
+      ],
+      "sources": [
+        {"type": "dir", "path": "source"}
+      ]
+    }
+  ]
+}

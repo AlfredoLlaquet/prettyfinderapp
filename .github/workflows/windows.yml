@@ -1,0 +1,136 @@
+name: Windows installer
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the x64 installer and collect matching sources
+    runs-on: windows-2025
+    timeout-minutes: 100
+    env:
+      CARGO_BUILD_JOBS: '2'
+      QT_QPA_PLATFORM: windows
+    outputs:
+      version: ${{ steps.bundle.outputs.version }}
+      checksum: ${{ steps.bundle.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git tar zstd lzip curl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-translations
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-poppler
+            mingw-w64-ucrt-x86_64-poppler-data
+      - name: Compile the desktop and run the search engine tests
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          mkdir -p native-out/evidence
+          python3 -u packaging/native_ci.py build 2>&1 | tee native-out/evidence/build.log
+      - name: Test the application built from source on the Windows desktop
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          (cd native-out/packages && sha256sum -c SHA256SUMS)
+          python3 -m zipfile -e native-out/packages/*.zip "native-out/Installed Application"
+          python3 packaging/native_ci.py verify --prefix "native-out/Installed Application" \
+            --tester build-qt/bin/prettyfinder-gui-tests.exe
+      - name: Build the installer and verify the source archive for the bundled libraries
+        id: bundle
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          python3 -u packaging/windows/installer.py --stage build-qt/package-root \
+            --icon build-qt/icons/prettyfinder.ico --output native-out/windows-installer \
+            2>&1 | tee native-out/evidence/installer-build.log
+          (cd native-out/windows-installer && sha256sum -c SHA256SUMS)
+          version=$(python3 -c 'import json; print(json.load(open("build-qt/package-root/share/doc/prettyfinder/BUILD-ENVIRONMENT.json", encoding="utf-8"))["version"])')
+          base="native-out/windows-installer/PrettyFinder-$version-Windows-x64"
+          test -s "$base-Setup.exe"
+          test -s "$base-Runtime-Sources.zip"
+          python3 -m zipfile -t "$base-Runtime-Sources.zip"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "checksum=$(sha256sum "$base-Setup.exe" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          # Keep the test driver out of the installation. The clean machines need
+          # the same installer, but they do not need the runtime source archive.
+          mkdir -p native-out/windows-tests
+          cp "$base-Setup.exe" build-qt/bin/prettyfinder-gui-tests.exe /ucrt64/bin/Qt6Test.dll native-out/windows-tests/
+      - name: Preserve the Windows build log and desktop screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-build-evidence
+          path: native-out/evidence/
+          if-no-files-found: warn
+      - name: Supply the installer and test driver to the clean Windows machines
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-test-files
+          path: native-out/windows-tests/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep the installer and the exact sources of the Windows libraries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-packages
+          path: |
+            native-out/windows-installer/*-Setup.exe
+            native-out/windows-installer/*-Runtime-Sources.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  install:
+    name: Install, search, repair and uninstall on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      PRODUCT_VERSION: ${{ needs.build.outputs.version }}
+      INSTALLER_SHA256: ${{ needs.build.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-test-files
+          path: native-out/windows-tests
+      - name: Verify the exact installer on a clean Windows desktop
+        shell: pwsh
+        run: |
+          $folder = 'native-out/windows-tests'
+          $setup = Get-Item -LiteralPath "$folder/PrettyFinder-$env:PRODUCT_VERSION-Windows-x64-Setup.exe"
+          $actual = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -cne $env:INSTALLER_SHA256) { throw 'The downloaded installer differs from the original build.' }
+          $python = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
+          $driver = (Resolve-Path "$folder/prettyfinder-gui-tests.exe").ProviderPath
+          ./tests/installer/verify-windows.ps1 -Installer $setup.FullName -ExpectedVersion $env:PRODUCT_VERSION -Python $python -GuiTester $driver
+      - name: Keep the setup logs, installed document checks and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-install-evidence-${{ matrix.os }}
+          path: native-out/installed-evidence/
+          if-no-files-found: warn

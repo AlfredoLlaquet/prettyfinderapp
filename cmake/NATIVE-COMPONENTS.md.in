@@ -1,0 +1,13 @@
+# Pretty Finder™ @PROJECT_VERSION@ components
+
+Qt @qt_version@ draws the desktop controls and icons. SQLite stores matches and messages while you search. The Poppler programs `pdftotext` and `pdftoppm` read text and paint PDF pages. The search worker includes [AcWrd2Tx 0.0.2](https://github.com/AlfredoLlaquet/AcWrd2Tx/tree/v0.0.2) for older Word documents. Its license is in `LICENSES/AcWrd2Tx.txt`.
+
+Pretty Finder uses version 3 only of the GNU General Public License. See `NOTICE.md` for the history of the code, including the original Clapgrep and Hello Needle credits. See `LICENSES/rust/DEPENDENCIES.md` for all the Rust libraries, including those used on other systems. The release includes the matching application source with those libraries.
+
+Windows and macOS installers include the supporting libraries, PDF tools and Qt translations. See `LICENSES/native` on Windows and `architectures/<processor>/native` on macOS for the notices and the release page for their sources and build recipes. FreeBSD installs the dependencies through pkg. On Linux, the Flatpak includes the PDF tools and uses the KDE runtime.
+
+| Component | Source |
+| --- | --- |
+| Qt | [Qt Base](https://code.qt.io/cgit/qt/qtbase.git/) · [Qt SVG](https://code.qt.io/cgit/qt/qtsvg.git/) · [Translations](https://code.qt.io/cgit/qt/qttranslations.git/) |
+| SQLite | [SQLite source](https://www.sqlite.org/src/) |
+| Poppler | [Poppler source](https://gitlab.freedesktop.org/poppler/poppler) |
