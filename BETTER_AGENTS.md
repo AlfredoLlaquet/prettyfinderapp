@@ -82,6 +82,8 @@ For the interruption described above, include the numeric `mac_run` in the relea
 
 All 16 required jobs passed across builds 49258670128 and 49272708577. The application still matches source `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. Publish the tested packages with their corresponding sources, check the tag and all immutable downloads, update the download links and fast-forward the default branch. Then put the successor notice at the beginning of both Hello Needle README copies.
 
+[Publication run 49273778650](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49273778650) started at `af9117554b3aa96f65ef7e565076c68788bca29b`. Verify every published file before promoting the default branch.
+
 ## Repository file map
 
 This edition lists all 216 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
