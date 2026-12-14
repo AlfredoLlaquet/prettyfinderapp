@@ -84,7 +84,7 @@ All 16 required jobs passed across builds 49258670128 and 49272708577. The appli
 
 ## Repository file map
 
-This edition lists all 215 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
+This edition lists all 216 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
 
 ### Project guide and build entry points
 
@@ -111,6 +111,7 @@ This edition lists all 215 tracked files. Each link opens the file in this revis
 | [.github/mac-source.json](.github/mac-source.json) | Identifies the earlier run and source commit when only the Mac packaging and installation jobs need to be resumed. |
 | [.github/publication/release.py](.github/publication/release.py) | Checks package names, source revisions, checksums and draft contents before publishing the release. |
 | [.github/publication/test_release.py](.github/publication/test_release.py) | Exercises the release checks against small temporary archives and deliberately mismatched inputs. |
+| [.github/release.json](.github/release.json) | Records the version, exact source revision and build numbers whose packages the publisher must verify. |
 | [.github/scripts/installer_artifacts.py](.github/scripts/installer_artifacts.py) | Splits large library source archives and computes and checks SHA-256 inventories. |
 | [.github/workflows/build.yml](.github/workflows/build.yml) | Builds and tests all four platforms, retests the FreeBSD 14 package on 14.5 and rebuilds the Rust code offline. |
 | [.github/workflows/flatpak.yml](.github/workflows/flatpak.yml) | Builds the Linux desktop on Ubuntu and the Flatpak with KDE, then tests the downloaded bundle in a clean account. |
