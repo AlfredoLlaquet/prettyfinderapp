@@ -8,6 +8,7 @@
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScreen>
 #include <QSignalBlocker>
 #include <QScrollBar>
 #include <QTimer>
@@ -420,16 +421,19 @@ void ResultBrowser::showDetails()
     content->setObjectName("searchDetailsText");
     content->setReadOnly(true);
     layout->addWidget(content);
-    auto *pager = new QHBoxLayout;
+    auto *pageControls = new QWidget(&dialog);
+    auto *pager = new QHBoxLayout(pageControls);
+    pager->setContentsMargins(0, 0, 0, 0);
     auto *back = new QPushButton(ui("Previous messages"), &dialog);
     auto *label = new QLabel(&dialog);
+    label->setWordWrap(true);
     auto *forward = new QPushButton(ui("Next messages"), &dialog);
     back->setObjectName("previousMessagesButton");
     forward->setObjectName("nextMessagesButton");
     pager->addWidget(back);
     pager->addWidget(label, 1, Qt::AlignCenter);
     pager->addWidget(forward);
-    layout->addLayout(pager);
+    layout->addWidget(pageControls);
     constexpr int pageSize = 64;
     qint64 start = 0, displayedCount = -1, renderedStart = -1;
     auto populate = [&] {
@@ -441,12 +445,7 @@ void ResultBrowser::showDetails()
                 QString heading = warning ? ui("Warning") : ui("Error");
                 const auto path = record["path"].toString();
                 if (!path.isEmpty()) heading += QStringLiteral(" · ") + path;
-                auto message = record["message"].toString().trimmed();
-                if (!warning) message = workerError(record);
-                else if (record["code"] == "word_recovery") {
-                    const auto guidance = ui("Check the recovered Word text against the original document.");
-                    message = message.isEmpty() ? guidance : guidance + QLatin1Char('\n') + message;
-                }
+                const auto message = warning ? workerWarning(record) : workerError(record);
                 lines << heading + QLatin1Char('\n') + message;
             }
             const auto pageText = lines.join(QStringLiteral("\n\n"));
@@ -467,6 +466,7 @@ void ResultBrowser::showDetails()
                 content->verticalScrollBar()->setValue(scroll);
             }
             displayedCount = total;
+            pageControls->setVisible(total > pageSize);
             label->setText(ui("Messages %1–%2 of %3").arg(start + 1).arg(qMin(total, start + pageSize)).arg(total));
             back->setEnabled(start > 0);
             forward->setEnabled(start + pageSize < total);
@@ -485,7 +485,7 @@ void ResultBrowser::showDetails()
     buttons->addButton(ui("Close"), QDialogButtonBox::RejectRole);
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     layout->addWidget(buttons);
-    dialog.resize(590, 360);
+    dialog.resize(QSize(590, 360).boundedTo(dialog.screen()->availableGeometry().size() * 0.88));
     dialog.exec();
 }
 }

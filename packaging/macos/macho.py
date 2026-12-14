@@ -250,7 +250,7 @@ def check_contents(contents):
                 "Resources/share/poppler/unicodeMap/EUC-JP", "Resources/share/poppler/cidToUnicode/Adobe-Japan1",
                 "Resources/share/poppler/cMap/Adobe-Japan1/UniJIS-UTF16-H", "Resources/fonts/fonts.conf",
                 "Resources/licenses/LICENSE", "Resources/licenses/NOTICE.md",
-                "Resources/licenses/LICENSES/rust/DEPENDENCIES.md"]
+                "Resources/licenses/LICENSES/AcWrd2Tx.txt", "Resources/licenses/LICENSES/rust/DEPENDENCIES.md"]
     for item in required:
         if not (contents / item).is_file():
             raise ValueError(f"Missing bundled runtime component: {item}")

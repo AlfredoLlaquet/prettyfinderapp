@@ -3,11 +3,7 @@
 
 pub(crate) mod process;
 
-use std::{
-    env,
-    path::PathBuf,
-    process::Command,
-};
+use std::{env, path::PathBuf, process::Command};
 
 fn executable(name: &str) -> Option<PathBuf> {
     let filename = format!("{name}{}", env::consts::EXE_SUFFIX);

@@ -118,6 +118,9 @@ void MainWindow::buildControls()
     modes->addWidget(modeLabel);
     modes->addWidget(mode);
     modes->addStretch();
+    pauseButton = new QPushButton(body);
+    pauseButton->setObjectName("pauseButton");
+    modes->addWidget(pauseButton);
     layout->addLayout(modes);
     optionsPane = new QWidget(body);
     optionsPane->setObjectName("optionsPane");
@@ -193,6 +196,7 @@ void MainWindow::buildControls()
     connect(browse, &QPushButton::clicked, this, &MainWindow::chooseFolder);
     connect(search, &QPushButton::clicked, this, &MainWindow::startSearch);
     connect(cancel, &QPushButton::clicked, this, &MainWindow::cancelSearch);
+    connect(pauseButton, &QPushButton::clicked, this, &MainWindow::togglePause);
     connect(queryEdit, &QLineEdit::returnPressed, this, &MainWindow::startSearch);
     connect(folderEdit, &QLineEdit::returnPressed, this, [this]{ queryEdit->setFocus(); });
     connect(patternEdit, &QLineEdit::returnPressed, this, &MainWindow::startSearch);
@@ -204,7 +208,6 @@ void MainWindow::buildControls()
     };
     results->storageFailure = [this](const QString &message) {
         count = results->count();
-        errors = results->errors();
         failure = message;
         state = State::Error;
         worker.stop();
@@ -245,6 +248,9 @@ void MainWindow::buildMenus()
     focusAction = action(searchMenu, "focusSearchAction", [this]{ queryEdit->setFocus(); queryEdit->selectAll(); });
     focusAction->setShortcut(QKeySequence::Find);
     searchAction = action(searchMenu, "searchAction", [this]{ startSearch(); });
+    pauseAction = action(searchMenu, "pauseAction", [this]{ togglePause(); });
+    pauseAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
+    pauseAction->setAutoRepeat(false);
     cancelAction = action(searchMenu, "cancelAction", [this]{ cancelSearch(); });
     cancelAction->setShortcut(QKeySequence(Qt::Key_Escape));
     englishAction = action(languageMenu, "englishAction", [this]{ selectLanguage("en"); });
@@ -397,7 +403,6 @@ void MainWindow::startSearch()
     failure.clear();
     count = 0;
     filesScanned = 0;
-    errors = 0;
     results->reset();
     if (!failure.isEmpty()) return;
     if (queryEdit->text().isEmpty() || folderEdit->text().isEmpty()) {
@@ -421,11 +426,13 @@ void MainWindow::startSearch()
             filesScanned = data.value("files").toInteger(data.value("documentsScanned").toInteger(filesScanned));
         if (type == "match") { results->append(data); count = results->count(); }
         else if (type == "discard") { results->discard(data); count = results->count(); }
-        else if (type == "error") {
+        else if (type == "paused" && state == State::Pausing) state = State::Paused;
+        else if (type == "resumed" && state == State::Resuming) state = State::Searching;
+        else if (type == "error" || type == "warning") {
             results->appendDiagnostic(data);
-            errors = results->errors();
             const auto code = data.value("code").toString();
-            if (code == "query" || code == "folder" || code == "request") failure = workerError(data);
+            if (type == "error" && (code == "query" || code == "folder" || code == "request"))
+                failure = workerError(data);
         } else if (type == "done") {
             count = data.value("count").toInteger(count);
             results->settle();
@@ -434,7 +441,7 @@ void MainWindow::startSearch()
         if (type != "match" || count % 64 == 1) refreshStatus();
     }, [this](const QString &error) {
         if (!error.isEmpty() && failure.isEmpty()) failure = error;
-        if (state == State::Searching) {
+        if (searchActive()) {
             if (failure.isEmpty()) failure = ui("The worker stopped before the search finished.");
             state = State::Error;
         }
@@ -443,9 +450,24 @@ void MainWindow::startSearch()
     });
 }
 
+bool MainWindow::searchActive() const
+{
+    return state == State::Searching || state == State::Pausing ||
+           state == State::Paused || state == State::Resuming;
+}
+
+void MainWindow::togglePause()
+{
+    if (state != State::Searching && state != State::Paused) return;
+    const bool pause = state == State::Searching;
+    state = pause ? State::Pausing : State::Resuming;
+    worker.setSearchPaused(pause);
+    refreshStatus();
+}
+
 void MainWindow::cancelSearch()
 {
-    if (state != State::Searching) return;
+    if (!searchActive()) return;
     worker.stop();
     results->settle();
     if (state == State::Error) return;
@@ -455,10 +477,22 @@ void MainWindow::cancelSearch()
 
 void MainWindow::refreshStatus()
 {
-    const bool active = state == State::Searching;
+    const bool active = searchActive();
     cancel->setEnabled(active);
     cancelAction->setEnabled(active);
     search->setEnabled(!active);
+    const bool paused = state == State::Paused || state == State::Resuming;
+    const bool canToggle = state == State::Searching || state == State::Paused;
+    const QString label = paused ? ui("Resume") : ui("Pause");
+    if (pauseButton->text() != label) {
+        pauseButton->setText(label);
+        setButtonIcon(pauseButton, paused ? ButtonIcon::Resume : ButtonIcon::Pause);
+        pauseAction->setText(paused ? ui("Resume search") : ui("Pause search"));
+        pauseButton->setToolTip(pauseAction->text() + " (" + pauseAction->shortcut().toString(QKeySequence::NativeText) + ")");
+    }
+    pauseButton->setVisible(active);
+    pauseButton->setEnabled(canToggle);
+    pauseAction->setEnabled(canToggle);
     navigation->setEnabled(count > 0);
     const QString scanned = filesScanned == 1 ? ui("1 file scanned")
                                                  : ui("%1 files scanned").arg(filesScanned);
@@ -468,13 +502,16 @@ void MainWindow::refreshStatus()
     switch (state) {
     case State::Ready: message = ui("Ready to search."); break;
     case State::Searching: message = ui("Searching… %1").arg(counts); break;
+    case State::Pausing: message = ui("Pausing… %1").arg(counts); break;
+    case State::Paused: message = ui("Paused · %1").arg(counts); break;
+    case State::Resuming: message = ui("Resuming… %1").arg(counts); break;
     case State::Canceled: message = ui("Search canceled.") + QStringLiteral(" ") + counts; break;
     case State::Error: message = failure; break;
     case State::Completed:
         message = counts;
         break;
     }
-    status->setMessage(message, errors);
+    status->setMessage(message, results->errors(), results->warnings());
 }
 
 void MainWindow::adaptLayout()

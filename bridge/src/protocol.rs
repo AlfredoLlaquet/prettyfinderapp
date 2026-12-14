@@ -117,7 +117,8 @@ impl<W: Write> Emitter<W> {
         let mut event = serde_json::to_value(paths::identity(path))?;
         event["type"] = json!("warning");
         event["code"] = json!("word_recovery");
-        event["message"] = json!(warnings.join(" "));
+        // Each line is a separate sentence or paragraph the desktop can translate.
+        event["message"] = json!(warnings.join("\n"));
         self.warnings += 1;
         self.send(&event)
     }
@@ -392,7 +393,10 @@ pub fn run<R: Read, W: Write>(command: &str, input: R, output: W) -> io::Result<
 pub fn run_live<W: Write>(output: W) -> io::Result<()> {
     let mut input = BufReader::new(io::stdin());
     let mut bytes = Vec::new();
-    input.by_ref().take(MAX_REQUEST + 1).read_until(b'\n', &mut bytes)?;
+    input
+        .by_ref()
+        .take(MAX_REQUEST + 1)
+        .read_until(b'\n', &mut bytes)?;
     let controls = search::control::Controls::listen(input)?;
     run_request("search", &bytes, output, Some(controls))
 }
@@ -417,7 +421,9 @@ fn run_request<W: Write>(
     } else {
         match command {
             "search" => match serde_json::from_slice::<SearchRequest>(bytes) {
-                Ok(request) if valid_mode(&request.mode) => search::run(request, &mut events, controls)?,
+                Ok(request) if valid_mode(&request.mode) => {
+                    search::run(request, &mut events, controls)?
+                }
                 Ok(_) => events.error(
                     Failure::new("request", "Mode must be document or source"),
                     None,

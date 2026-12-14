@@ -78,7 +78,7 @@ impl Failure {
             "unsupported_document",
             "encrypted_document",
             "resource_limit",
-            "missing_decoder",
+            "canceled",
             "unreadable_document",
             "location",
         ];

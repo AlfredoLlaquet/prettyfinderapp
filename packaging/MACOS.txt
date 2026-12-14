@@ -12,7 +12,7 @@ The app includes the libraries and programs it needs to search and preview docum
 
 Opening Pretty Finder for the first time
 
-The project signs the app locally. Apple has neither verified the developer’s identity nor notarized this app. If macOS prevents you from opening Pretty Finder, confirm that you downloaded the disk image from the project’s release page and consult Apple’s guidance.
+Pretty Finder has an ad hoc signature. It has no Apple Developer ID signature or Apple notarization. If macOS prevents you from opening Pretty Finder, confirm that you downloaded the disk image from the project’s release page and consult Apple’s guidance.
 
 https://github.com/AlfredoLlaquet/prettyfinderapp/releases
 https://support.apple.com/en-us/102445

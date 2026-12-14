@@ -13,4 +13,5 @@ QString systemLanguage(const QStringList &uiLanguages);
 QString ui(const char *english);
 QString locationLabel(const QJsonObject &location, const QString &fallback);
 QString workerError(const QJsonObject &event);
+QString workerWarning(const QJsonObject &event);
 }

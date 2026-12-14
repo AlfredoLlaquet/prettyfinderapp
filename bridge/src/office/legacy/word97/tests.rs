@@ -102,7 +102,7 @@ fn bad_piece_ranges_incomplete_unicode_and_impossible_cp_counts_have_explicit_er
 
 fn style_record(kind: u16, parent: u16, visibility: &[u8]) -> Vec<u8> {
     let mut std = vec![0; 10];
-    store16(&mut std, 2, parent << 4 | kind);
+    store16(&mut std, 2, (parent << 4) | kind);
     store16(&mut std, 4, if kind == 1 { 2 } else { 1 });
     std.extend([0; 4]); // empty Xstz name
     if kind == 1 {
@@ -227,7 +227,7 @@ fn character_style_changes_preserve_field_and_revision_flags() {
 #[test]
 fn circular_style_ancestry_is_reported() {
     let mut styles = visibility_styles();
-    store16(&mut styles, 24, 1 << 4 | 1); // Normal based on style 1, which is based on Normal
+    store16(&mut styles, 24, (1 << 4) | 1); // Normal based on style 1, which is based on Normal
     assert!(Styles::read(&styles)
         .err()
         .unwrap()
@@ -264,7 +264,10 @@ fn random_access_reads_a_word_piece_past_64_mib_and_stops_mid_story() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let path = std::env::temp_dir().join(format!("prettyfinder-word-nr-{}-{stamp}", std::process::id()));
+    let path = std::env::temp_dir().join(format!(
+        "prettyfinder-word-nr-{}-{stamp}",
+        std::process::id()
+    ));
     let mut file = OpenOptions::new()
         .read(true)
         .write(true)

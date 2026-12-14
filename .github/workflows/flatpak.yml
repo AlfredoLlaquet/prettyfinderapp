@@ -1,0 +1,137 @@
+name: Pretty Finder on Linux
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Collect the locked Rust dependencies for offline builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare one source archive for both Linux builds
+        run: |
+          version=$(awk -F '"' '/^version = /{print $2; exit}' bridge/Cargo.toml)
+          python3 tools/source_bundle.py --output "$RUNNER_TEMP/flatpak-input/prettyfinder-$version-source-$GITHUB_SHA.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak-input
+          path: ${{ runner.temp }}/flatpak-input/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  native-linux:
+    name: Test document search and the Linux desktop on X11
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak-input
+          path: input
+      - name: Install Qt, Poppler and the virtual desktop
+        run: |
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [ ! -s "$sources" ]; then sources=/etc/apt/sources.list; fi
+          sudo apt-get -o Acquire::Retries=3 -o Dir::Etc::SourceList="$sources" \
+            -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=false update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libsqlite3-dev \
+            qt6-base-dev qt6-svg-dev qt6-qpa-plugins qt6-gtk-platformtheme qt6-translations-l10n \
+            poppler-utils xvfb xauth openbox dbus-daemon fonts-dejavu-core libxcb-cursor0
+      - name: Build from the archive and run the worker and desktop tests
+        env:
+          CARGO_NET_OFFLINE: 'true'
+          CARGO_HOME: ${{ runner.temp }}/empty-cargo
+        run: |
+          mkdir source
+          tar -xzf input/*.tar.gz --strip-components=1 -C source
+          cd source
+          test "$(cat SOURCE-REVISION.txt)" = "$GITHUB_SHA"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build --parallel 2
+          python3 tests/desktop/worker_suite.py --worker build/bin/prettyfinder-worker --require-doc
+          sh packaging/x11-tests.sh ctest --test-dir build --output-on-failure --no-tests=error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-x11-evidence
+          path: |
+            source/build/gui-evidence/
+            source/build/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  bundle:
+    name: Build the Flatpak and collect its matching sources
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    container:
+      # Flatpak Builder needs its own sandbox inside the KDE 6.11 build image.
+      image: ghcr.io/flathub-infra/flatpak-github-actions@sha256:176cabd582921c60bcfe1362f870017000f2556162b66bf33ddc1071c4693a85
+      options: --privileged
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak-input
+          path: input
+      - name: Build Pretty Finder with the KDE SDK and the Rust extension
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          flatpak --system remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          bash packaging/flatpak/build.sh "$RUNNER_TEMP/packages" input/*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak-packages
+          path: |
+            ${{ runner.temp }}/packages/*.flatpak
+            ${{ runner.temp }}/packages/*-Linux-Flatpak-Sources.tar.xz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  install:
+    name: Install, update and remove the Flatpak on a clean desktop
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak-packages
+          path: packages
+      - name: Check document search, preview and preservation without the build SDK
+        run: |
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [ ! -s "$sources" ]; then sources=/etc/apt/sources.list; fi
+          sudo apt-get -o Acquire::Retries=3 -o Dir::Etc::SourceList="$sources" \
+            -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=false update
+          sudo apt-get install -y --no-install-recommends flatpak ostree xvfb xauth dbus-daemon fonts-dejavu-core
+          if [ ! -d "${XDG_RUNTIME_DIR:-}" ]; then
+            XDG_RUNTIME_DIR=$(mktemp -d "$RUNNER_TEMP/flatpak-runtime.XXXXXX")
+            export XDG_RUNTIME_DIR
+          fi
+          flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          xvfb-run -a dbus-run-session -- bash packaging/flatpak/test-install.sh \
+            packages/*.flatpak "$RUNNER_TEMP/flatpak-install-evidence"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flatpak-install-evidence
+          path: ${{ runner.temp }}/flatpak-install-evidence/
+          if-no-files-found: warn
+          retention-days: 7

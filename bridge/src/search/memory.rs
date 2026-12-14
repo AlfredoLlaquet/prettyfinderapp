@@ -144,7 +144,7 @@ mod cgroup {
                 .unwrap()
                 .as_nanos();
             let point =
-                std::env::temp_dir().join(format!("hn cgroup {} {stamp}", std::process::id()));
+                std::env::temp_dir().join(format!("prettyfinder cgroup {} {stamp}", std::process::id()));
             fs::create_dir_all(point.join("team/app")).unwrap();
             let mut encoded_point = Vec::new();
             for &byte in point.as_os_str().as_bytes() {
@@ -263,7 +263,8 @@ pub(super) fn available_bytes() -> Option<u64> {
         // The original Mach layout contains both page counts. Later fields in
         // libc's structure are unavailable on older macOS releases.
         let original_count = (std::mem::offset_of!(libc::vm_statistics64, decompressions)
-            / std::mem::size_of::<libc::integer_t>()) as libc::mach_msg_type_number_t;
+            / std::mem::size_of::<libc::integer_t>())
+            as libc::mach_msg_type_number_t;
         let mut count = original_count;
         let result = libc::host_statistics64(
             host,

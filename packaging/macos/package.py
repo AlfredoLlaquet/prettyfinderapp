@@ -161,6 +161,8 @@ def install(args):
     for filename in ("LICENSE", "NOTICE.md"):
         if not filecmp.cmp(ROOT / filename, target / LICENSES / filename, shallow=False):
             raise ValueError(f"The installed {filename} differs from the original.")
+    if not filecmp.cmp(ROOT / "bridge/acwrd2tx/LICENSE", target / LICENSES / "LICENSES/AcWrd2Tx.txt", shallow=False):
+        raise ValueError("The installed AcWrd2Tx license differs from the original.")
     env = cleaned_environment()
     with tempfile.TemporaryDirectory(prefix="Pretty Finder clean launch ") as tmp:
         work = Path(tmp)

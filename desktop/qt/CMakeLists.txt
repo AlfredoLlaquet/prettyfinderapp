@@ -15,7 +15,7 @@ endif()
 
 qt_add_resources(prettyfinder-desktop pretty_finder_art
     PREFIX "/art" FILES RSC_PrettyFinder_ico.png RSC_PrettyFinder_logo.png
-    icons/folder-open.svg icons/search.svg icons/circle-stop.svg
+    icons/folder-open.svg icons/search.svg icons/circle-stop.svg icons/pause.svg icons/resume.svg
     icons/sliders-horizontal.svg icons/list.svg icons/external-link.svg
     icons/chevrons-down.svg icons/chevron-down.svg icons/chevron-up.svg icons/chevrons-up.svg)
 

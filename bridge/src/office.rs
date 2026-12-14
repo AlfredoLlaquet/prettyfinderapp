@@ -220,26 +220,30 @@ pub(crate) fn preview(
             .and_then(|n| usize::try_from(n).ok())
             .ok_or_else(|| anyhow::anyhow!("location: missing Office block index"))?;
         seen = current + 1;
-        if current == index {
-            if block_size(&block) > BUDGET {
-                crate::protocol::clip_paragraph(&mut block, focus, length);
+        match current.cmp(&index) {
+            std::cmp::Ordering::Equal => {
+                if block_size(&block) > BUDGET {
+                    crate::protocol::clip_paragraph(&mut block, focus, length);
+                }
+                let mut first = context.len().saturating_sub(12);
+                while first > 0 && same_group(&block.location, &context[first - 1].location) {
+                    first -= 1;
+                }
+                for _ in 0..first {
+                    used -= block_size(&context.pop_front().unwrap());
+                }
+                selected = Some(block.location.clone());
             }
-            let mut first = context.len().saturating_sub(12);
-            while first > 0 && same_group(&block.location, &context[first - 1].location) {
-                first -= 1;
+            std::cmp::Ordering::Greater => {
+                let distance = current - index;
+                if distance > 64
+                    || distance > 12 && !same_group(selected.as_ref().unwrap(), &block.location)
+                {
+                    complete = false;
+                    return Ok(false);
+                }
             }
-            for _ in 0..first {
-                used -= block_size(&context.pop_front().unwrap());
-            }
-            selected = Some(block.location.clone());
-        } else if current > index {
-            let distance = current - index;
-            if distance > 64
-                || distance > 12 && !same_group(selected.as_ref().unwrap(), &block.location)
-            {
-                complete = false;
-                return Ok(false);
-            }
+            std::cmp::Ordering::Less => {}
         }
         let size = block_size(&block);
         if current <= index {
@@ -290,9 +294,9 @@ impl RichText {
             return Ok(());
         }
         let mask = style.bold as u8
-            | (style.italic as u8) << 1
-            | (style.underline as u8) << 2
-            | (style.strike as u8) << 3;
+            | ((style.italic as u8) << 1)
+            | ((style.underline as u8) << 2)
+            | ((style.strike as u8) << 3);
         if self.last != Some(mask) {
             self.close();
             for (bit, tag) in [(1, "<b>"), (2, "<i>"), (4, "<u>"), (8, "<s>")] {

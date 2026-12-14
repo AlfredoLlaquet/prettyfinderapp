@@ -13,3 +13,9 @@ Before publishing, verify pause, resume, cancellation, old Word search, highligh
 [History import run 49246715931](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49246715931) began at `3016b35`. Its working tree matched local Git object `8f4ffd7290a27ee5464b60f47f37fd2f0b7e78e1`.
 
 [Run 49246715931](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49246715931) succeeded. Commit `1b84116` has the two expected parents, no changes to the staged source, and preserves every one of Hello Needle’s 558 original commits. The one-time workflow has served its purpose.
+
+## First full package build
+
+All six assignments are integrated. The Rust suite passed 184 checks, including old Word samples. The worker embeds AcWrd2Tx, the Qt desktop shows partial results and supports pause, resume and cancel, and all four packaging paths use the approved images. The first local build caught two edits still in progress in the desktop tests and warning translations. Both definitions are now present. Repeat the local installation and tests on the final source. The reusable workflows pass actionlint. No installers have been published.
+
+The next build checks source reconstruction offline, two FreeBSD packages with an additional 14.5 installation, the Linux desktop and Flatpak, the Windows installer on two processors and the universal macOS disk image. Check the first failing step and its logs in each job, correct the source, then verify every affected package on the same revision. Do not publish a failed build. Complete the manual and file map, verify the release assets and their checksums, publish the immutable release, update links, promote the tested project and only then update Hello Needle. No other repository requires a write.

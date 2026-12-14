@@ -23,6 +23,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
@@ -251,6 +252,13 @@ class GuiTests final : public QObject {
             if (dialog && dialog->isVisible()) {
                 modalText = dialogContent(*dialog);
                 error = guiqa::saveView(*dialog, name);
+                if (name == "about") {
+                    auto *logo = dialog->findChild<QLabel *>("aboutLogo");
+                    if (!logo || !logo->isVisible() || logo->pixmap().isNull() ||
+                        logo->pixmap().toImage() != QIcon(qEnvironmentVariable("PF_QA_MASTER_LOGO"))
+                            .pixmap(logo->size(), logo->pixmap().devicePixelRatio()).toImage())
+                        error = "The About dialog did not display the approved logo";
+                }
                 dialog->reject();
                 observer.stop();
             } else if (timer.elapsed() > 5000) {
@@ -313,7 +321,11 @@ private slots:
 
     void firstLaunch()
     {
-        QVERIFY(window->windowTitle().contains("Pretty Finder™"));
+        QCOMPARE(window->windowTitle(), QStringLiteral("Pretty Finder™"));
+        QCOMPARE(QApplication::applicationDisplayName(), QStringLiteral("Pretty Finder™"));
+        QCOMPARE(QCoreApplication::applicationName(), QStringLiteral("prettyfinder"));
+        QCOMPARE(QGuiApplication::desktopFileName(), QStringLiteral("org.thecrumbs.PrettyFinder"));
+        QCOMPARE(QCoreApplication::organizationDomain(), QStringLiteral("thecrumbs.org"));
         QCOMPARE(results->topLevelItemCount(), 0);
         QVERIFY(query->text().isEmpty());
         QJsonObject icon;
@@ -476,7 +488,7 @@ private slots:
         bar.addPermanentWidget(&panel, 1);
         const int initialMinimum = panel.minimumHeight();
         panel.retranslate();
-        panel.setMessage(pf::ui("Ready to search."), 0);
+        panel.setMessage(pf::ui("Ready to search."), 0, 0);
         QCOMPARE(panel.minimumHeight(), initialMinimum);
 
         // At 150%, native Windows and Cocoa runners have 683×480 and 683×451
@@ -1095,6 +1107,62 @@ private slots:
         QVERIFY(reopened.findChild<QCheckBox *>("excludeSubdirectoriesCheck")->isChecked());
     }
 
+    void wordRecoveryWarnings()
+    {
+        const QDir samples(qEnvironmentVariable("PF_QA_WORD_SAMPLES"));
+        QTemporaryDir docs;
+        QVERIFY(docs.isValid());
+        const QString letter = QStringLiteral("Correspondence.doc");
+        const QString revision = QStringLiteral("Revision.doc");
+        QVERIFY(QFile::copy(samples.filePath(letter), docs.filePath(letter)));
+        auto *warnings = control<QLabel>("warningCountLabel");
+        auto *errors = control<QLabel>("errorCountLabel");
+        auto *details = control<QAbstractButton>("issuesButton");
+        auto *pause = control<QAbstractButton>("pauseButton");
+        QVERIFY(warnings && errors && details && pause);
+        QVERIFY(submit("absent", false, docs.path()));
+        QCOMPARE(results->topLevelItemCount(), 0);
+        QVERIFY(warnings->isVisible());
+        QCOMPARE(warnings->text(), pf::ui("1 warning"));
+        QVERIFY(details->isVisible() && !errors->isVisible());
+        VERIFY_OK(guiqa::inspectLayout(*window));
+        QVERIFY(QFile::copy(samples.filePath(revision), docs.filePath(revision)));
+        QFile unreadable(docs.filePath("Unreadable.doc"));
+        QVERIFY(unreadable.open(QIODevice::WriteOnly));
+        unreadable.write("Unrecognized data");
+        unreadable.close();
+        const QString phrase = QStringLiteral("niño café");
+        QVERIFY(submit(phrase, false, docs.path()));
+        QVERIFY(selectHit(letter));
+        QVERIFY(until([&] { return !selectedText(phrase).isNull(); }));
+        QCOMPARE(warnings->text(), pf::ui("%1 warnings").arg(2));
+        QCOMPARE(errors->text(), pf::ui("1 error"));
+        QVERIFY(warnings->isVisible() && errors->isVisible() && details->isVisible());
+        QVERIFY(!pause->isVisible());
+        VERIFY_OK(guiqa::inspectLayout(*window));
+        VERIFY_OK(guiqa::saveView(*window, "word-warning"));
+        QString text, capture;
+        QTimer::singleShot(0, this, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog) return;
+            text = dialogContent(*dialog);
+            capture = guiqa::saveView(*dialog, "search-details");
+            dialog->accept();
+        });
+        details->click();
+        VERIFY_OK(capture);
+        QCOMPARE(text.count(pf::ui("Warning") + " · "), 2);
+        QVERIFY(text.contains(letter) && text.contains(revision));
+        QVERIFY(text.contains(pf::ui("Check the recovered Word text against the original document.")));
+        const bool spanish = pf::currentLanguage() == "es";
+        QVERIFY(text.contains(spanish ? "Word para DOS" : "Word for DOS"));
+        QVERIFY(text.contains(spanish ? "Word para Windows" : "Word for Windows"));
+        QVERIFY(text.contains(pf::ui("Error") + " · ") && text.contains("Unreadable.doc"));
+        QTemporaryDir empty;
+        QVERIFY(empty.isValid() && submit("Match", false, empty.path()));
+        QVERIFY(!warnings->isVisible() && !errors->isVisible() && !details->isVisible());
+    }
+
     void allErrorDetails()
     {
         guiqa::SearchStream stream;
@@ -1117,8 +1185,8 @@ private slots:
         QTimer::singleShot(0, this, [&] {
             auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
             if (!dialog) return;
-            auto *body = dialog->findChild<QPlainTextEdit *>("errorDetailsText");
-            auto *next = dialog->findChild<QAbstractButton *>("nextErrorsButton");
+            auto *body = dialog->findChild<QPlainTextEdit *>("searchDetailsText");
+            auto *next = dialog->findChild<QAbstractButton *>("nextMessagesButton");
             if (body && next) {
                 for (int p = 0; p < 490; ++p) {
                     collected << body->toPlainText();
@@ -1177,9 +1245,30 @@ private slots:
         last.close();
         control<QLineEdit>("folderEdit")->setText(docs.path());
         query->setText("Needle");
-        search->click();
-        QVERIFY(until([&] { return search->isEnabled(); }, 100000));
+        auto *pause = control<QAbstractButton>("pauseButton");
+        auto *pauseAction = control<QAction>("pauseAction");
         auto *status = control<QLabel>("statusLabel");
+        QVERIFY(pause && pauseAction && status);
+        QVERIFY(!pause->isVisible() && !pauseAction->isEnabled());
+        QCOMPARE(pauseAction->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_P));
+        search->click();
+        QVERIFY(pauseAction->isEnabled() && pause->isEnabled());
+        QVERIFY(pause->isVisible());
+        QCOMPARE(pause->text(), pf::ui("Pause"));
+        pauseAction->trigger();
+        QVERIFY(!pauseAction->isEnabled() && !pause->isEnabled() && cancel->isEnabled());
+        auto paused = [&] { return pause->isEnabled() && pause->text() == pf::ui("Resume"); };
+        QVERIFY(until(paused));
+        QCOMPARE(pauseAction->text(), pf::ui("Resume search"));
+        const QString retained = status->text();
+        QVERIFY(retained.startsWith(pf::ui("Paused · %1").arg(QString())));
+        VERIFY_OK(guiqa::saveView(*window, "paused"));
+        QTest::qWait(100);
+        QCOMPARE(status->text(), retained);
+        pause->click();
+        QVERIFY(!pauseAction->isEnabled() && !pause->isEnabled());
+        QVERIFY(until([&] { return search->isEnabled(); }, 100000));
+        QVERIFY(!pause->isVisible() && !pauseAction->isEnabled());
         QVERIFY2(status->text().contains("100001"), qPrintable(status->text()));
         // Collapsed file groups must never allocate one Qt item per occurrence.
         int residentRows = 0;
@@ -1193,6 +1282,14 @@ private slots:
         QVERIFY(until([&] { auto *item = results->currentItem();
             return item && matchData(*item)["location"].toObject()["line"].toInteger() == 100000
                 && !selectedText("Needle").isNull(); }));
+        search->click();
+        pause->click();
+        QVERIFY(until(paused));
+        cancel->click();
+        QVERIFY(status->text().startsWith(pf::ui("Search canceled.")));
+        QVERIFY(!pause->isVisible() && !pauseAction->isEnabled() && search->isEnabled());
+        QVERIFY(submit("absent", false, docs.path()));
+        QCOMPARE(results->topLevelItemCount(), 0);
     }
 
     void documentPageBoundaries()
@@ -1435,7 +1532,11 @@ private slots:
         QVERIFY(modalText.contains("Pretty Finder™ " + QCoreApplication::applicationVersion()));
         QVERIFY(modalText.contains("Alfredo Llaquet-Alsina"));
         QVERIFY(modalText.contains("ChatGPT"));
+        QVERIFY(modalText.contains("Hello Needle") && modalText.contains("Clapgrep"));
+        QVERIFY(modalText.contains("Leopold Luley"));
+        QVERIFY(modalText.contains(pf::currentLanguage() == "es" ? "Solo se aplica esa versión" : "version 3 only"));
         VERIFY_OK(captureModal(control<QAction>("licensesAction"), "licenses"));
+        QVERIFY(modalText.contains("LICENSES/AcWrd2Tx.txt"));
         QVERIFY2(modalText.contains("GNU", Qt::CaseInsensitive) || modalText.contains("GPL", Qt::CaseInsensitive),
                  qPrintable(modalText.left(250)));
     }
@@ -1490,7 +1591,7 @@ private slots:
 
 int main(int argc, char **argv)
 {
-    if (argc == 2 && QByteArray(argv[1]) == "search")
+    if (argc == 2 && QByteArray(argv[1]) == "search-live")
         return guiqa::replaySearchStream();
     if (argc == 2 && QByteArray(argv[1]) == "--parallelism") {
         std::puts(qgetenv("PF_QA_PROBE_CPUS").constData());

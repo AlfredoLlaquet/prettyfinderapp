@@ -68,25 +68,27 @@ impl Controls {
     /// may still be waiting for input when the one-request worker exits.
     pub(crate) fn listen(mut input: impl BufRead + Send + 'static) -> io::Result<Self> {
         let (sender, commands) = mpsc::sync_channel(8);
-        thread::Builder::new().name("search-controls".into()).spawn(move || {
-            let mut line = Vec::new();
-            loop {
-                line.clear();
-                let command = match input.by_ref().take(16).read_until(b'\n', &mut line) {
-                    Err(_) | Ok(0) => break,
-                    Ok(_) => match line.as_slice() {
-                        b"pause\n" | b"pause\r\n" => Command::Pause,
-                        b"resume\n" | b"resume\r\n" => Command::Resume,
-                        b"cancel\n" | b"cancel\r\n" => Command::Cancel,
-                        _ => Command::Invalid,
-                    },
-                };
-                let last = matches!(command, Command::Cancel | Command::Invalid);
-                if sender.send(command).is_err() || last {
-                    break;
+        thread::Builder::new()
+            .name("search-controls".into())
+            .spawn(move || {
+                let mut line = Vec::new();
+                loop {
+                    line.clear();
+                    let command = match input.by_ref().take(16).read_until(b'\n', &mut line) {
+                        Err(_) | Ok(0) => break,
+                        Ok(_) => match line.as_slice() {
+                            b"pause\n" | b"pause\r\n" => Command::Pause,
+                            b"resume\n" | b"resume\r\n" => Command::Resume,
+                            b"cancel\n" | b"cancel\r\n" => Command::Cancel,
+                            _ => Command::Invalid,
+                        },
+                    };
+                    let last = matches!(command, Command::Cancel | Command::Invalid);
+                    if sender.send(command).is_err() || last {
+                        break;
+                    }
                 }
-            }
-        })?;
+            })?;
         Ok(Self(commands))
     }
 
@@ -118,7 +120,10 @@ impl Controls {
                     sink.send(&json!({"type":"resumed"}))?;
                 }
                 Command::Invalid => {
-                    sink.error(Failure::new("request", "Expected pause, resume or cancel."), None)?;
+                    sink.error(
+                        Failure::new("request", "Expected pause, resume or cancel."),
+                        None,
+                    )?;
                     return Ok(true);
                 }
                 Command::Cancel => return Ok(true),
@@ -140,7 +145,8 @@ mod tests {
             state.set_paused(true);
             thread::scope(|scope| {
                 let (started, waiting) = mpsc::channel();
-                let reader = scope.spawn(|| {
+                let state = &state;
+                let reader = scope.spawn(move || {
                     acwrd2tx::extract_with(b"unknown", acwrd2tx::Limits::default(), &|| {
                         started.send(()).unwrap();
                         state.wait_or_stop()
@@ -153,7 +159,11 @@ mod tests {
                 } else {
                     state.set_paused(false);
                 }
-                let expected = if cancel { acwrd2tx::Error::Cancelled } else { acwrd2tx::Error::Unknown };
+                let expected = if cancel {
+                    acwrd2tx::Error::Cancelled
+                } else {
+                    acwrd2tx::Error::Unknown
+                };
                 assert_eq!(reader.join().unwrap(), Err(expected));
             });
         }

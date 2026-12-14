@@ -415,15 +415,47 @@ fn portable_word97_reads_real_mini_streams_and_skips_deleted_and_hidden_runs() {
     assert_eq!(texts(&changed), ["Visible revisión.", "Keep this ending."]);
 }
 
+fn compound(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut file = cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+    for (name, data) in entries {
+        file.create_stream(*name).unwrap().write_all(data).unwrap();
+    }
+    file.into_inner().into_inner()
+}
+
+#[test]
+fn acwrd2tx_reads_word_6_and_95_compound_documents_and_rejects_bad_lengths() {
+    // Word 6 keeps the text and all of its indexes in a single stream.
+    // The title contains a field. Only its printed value belongs in the search.
+    let text = b"Caf\xe9 \x13PAGE\x142\x15\rAnother paragraph.\r";
+    let mut word = [0u8; 2048];
+    word[..2].copy_from_slice(&0xa5dcu16.to_le_bytes());
+    word[6..8].copy_from_slice(&0x0409u16.to_le_bytes());
+    for (offset, value) in [
+        (24, 768),
+        (28, 768 + text.len()),
+        (32, word.len()),
+        (52, text.len()),
+    ] {
+        word[offset..offset + 4].copy_from_slice(&(value as u32).to_le_bytes());
+    }
+    word[768..768 + text.len()].copy_from_slice(text);
+    for version in [101u16, 104] {
+        word[2..4].copy_from_slice(&version.to_le_bytes());
+        let document = read("doc", &compound(&[("WordDocument", &word)])).unwrap();
+        assert_eq!(texts(&document), ["Café 2", "Another paragraph."]);
+        assert_eq!(document.blocks[1].location["paragraph"], 2);
+    }
+    word[52] += 1;
+    let broken = compound(&[("WordDocument", &word)]);
+    assert!(read("doc", &broken)
+        .unwrap_err()
+        .to_string()
+        .starts_with("corrupt_document:"));
+}
+
 #[test]
 fn portable_word97_distinguishes_encryption_other_ole_files_and_broken_table_streams() {
-    fn compound(entries: &[(&str, &[u8])]) -> Vec<u8> {
-        let mut file = cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
-        for (name, data) in entries {
-            file.create_stream(*name).unwrap().write_all(data).unwrap();
-        }
-        file.into_inner().into_inner()
-    }
     let mut header = [0u8; 32];
     header[..4].copy_from_slice(&[0xec, 0xa5, 0xc1, 0]);
     header[11] = 1;

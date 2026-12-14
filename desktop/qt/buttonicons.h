@@ -5,7 +5,7 @@ class QAbstractButton;
 
 namespace pf {
 enum class ButtonIcon {
-    Browse, Search, Cancel, Options, Details, OpenOriginal,
+    Browse, Search, Cancel, Pause, Resume, Options, Details, OpenOriginal,
     NextDocument, NextMatch, PreviousMatch, PreviousDocument
 };
 void setButtonIcon(QAbstractButton *button, ButtonIcon icon);

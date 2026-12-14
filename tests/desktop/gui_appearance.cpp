@@ -211,7 +211,7 @@ QString inspectLayout(QWidget &window)
     auto *split = window.findChild<QSplitter *>("resultSplitter");
     if (!split || split->count() != 2) return "Missing results or preview pane";
     const QStringList names = {"folderEdit", "browseButton", "queryEdit", "searchButton",
-        "cancelButton", "optionsButton", "regexCheck", "caseCheck", "hiddenCheck", "ignoredCheck",
+        "cancelButton", "pauseButton", "optionsButton", "regexCheck", "caseCheck", "hiddenCheck", "ignoredCheck",
         "filenamesCheck", "pathPatternEdit", "modeCombo", "resultsView", split->widget(1)->objectName()};
     for (const QString &name : names) {
         QWidget *w = window.findChild<QWidget *>(name);
@@ -272,21 +272,25 @@ QString inspectLayout(QWidget &window)
     auto *link = window.findChild<QWidget *>("crumbsLink");
     auto *counts = window.findChild<QWidget *>("statusLabel");
     auto *errors = window.findChild<QWidget *>("errorCountLabel");
+    auto *warnings = window.findChild<QWidget *>("warningCountLabel");
     auto *details = window.findChild<QWidget *>("issuesButton");
-    if (!bar || !link || !counts || !errors || !details || !link->isVisible())
+    if (!bar || !link || !counts || !errors || !warnings || !details || !link->isVisible())
         return "Missing status bar controls";
     const auto credit = rectIn(link, bar);
     if (std::abs(credit.center().x() - bar->rect().center().x()) > 3 ||
         !bar->rect().contains(credit) || credit.intersects(rectIn(counts, bar)))
         return "Crumbs text is off-center, clipped, or overlaps the progress display";
-    if (errors->isVisible() != details->isVisible())
-        return "Error count and Details are not shown together";
+    if ((errors->isVisible() || warnings->isVisible()) != details->isVisible())
+        return "The message counts and Details button must appear together";
     if (details->isVisible()) {
-        const auto countRect = rectIn(errors, bar), button = rectIn(details, bar);
-        if (credit.intersects(countRect) || credit.intersects(button) ||
+        QRect countRect;
+        if (errors->isVisible()) countRect = rectIn(errors, bar);
+        if (warnings->isVisible()) countRect = countRect.united(rectIn(warnings, bar));
+        const auto button = rectIn(details, bar);
+        if (credit.intersects(countRect) || credit.intersects(button) || !bar->rect().contains(countRect) ||
             std::abs(countRect.center().y() - button.center().y()) > 6 ||
-            button.left() < countRect.left() || button.left() - countRect.right() > 30)
-            return "Error count and Details are not together on the right";
+            button.left() < countRect.right() || button.left() - countRect.right() > 30)
+            return "The message counts and Details button must be together on the right";
     }
     return {};
 }
@@ -294,7 +298,7 @@ QString inspectLayout(QWidget &window)
 QString inspectButtonIcons(QWidget &window, QJsonObject &metrics)
 {
     QList<QImage> shapes;
-    for (const char *name : {"browseButton", "searchButton", "cancelButton", "optionsButton",
+    for (const char *name : {"browseButton", "searchButton", "cancelButton", "pauseButton", "optionsButton",
                              "issuesButton", "openOriginalButton"}) {
         auto *button = window.findChild<QAbstractButton *>(name);
         if (!button || button->text().isEmpty() || button->icon().isNull())

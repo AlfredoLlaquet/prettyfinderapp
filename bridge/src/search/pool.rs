@@ -193,7 +193,12 @@ impl<W: Write> Coordinator<'_, W> {
         Ok(())
     }
 
-    fn finish(&mut self, slot: usize, job: Job, outcome: Result<file::ScanResult, Failure>) -> io::Result<()> {
+    fn finish(
+        &mut self,
+        slot: usize,
+        job: Job,
+        outcome: Result<file::ScanResult, Failure>,
+    ) -> io::Result<()> {
         let task = &mut self.slots[slot];
         task.busy = false;
         self.resources.finish(job.cost);
@@ -336,7 +341,9 @@ pub(super) fn run<W: Write>(
                                 }
                             }
                         } else {
-                            input.recv().map_err(|_| io::Error::other("file search stopped"))?
+                            input
+                                .recv()
+                                .map_err(|_| io::Error::other("file search stopped"))?
                         }
                     }
                     Err(mpsc::TryRecvError::Disconnected) => {

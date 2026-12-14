@@ -16,15 +16,18 @@ from contextlib import contextmanager
 from pathlib import Path
 from xml.etree import ElementTree
 
+from acwrd2tx_checks import dos_document, edited_windows_document
 from document_fixtures import write_documents
 
 FULL = [
     "firstLaunch", "optionsAndMenus", "unicodeAndRepeat", "wordAndOfficePreviews",
     "markupModes", "pdfNavigation", "optionsAndCancellation", "languageMenu", "helpAndCredits",
-    "statusBarLink", "scannedFilesAndErrors", "resultNavigation", "previewCentering", "performanceSettings", "documentViewsAndScope", "allErrorDetails",
+    "statusBarLink", "scannedFilesAndErrors", "wordRecoveryWarnings", "resultNavigation",
+    "previewCentering", "performanceSettings", "documentViewsAndScope", "allErrorDetails",
 ]
 SCALED = ["firstLaunch", "optionsAndMenus", "unicodeAndRepeat", "statusBarLink",
-          "scannedFilesAndErrors", "compactWorkArea", "resultNavigation", "previewCentering", "performanceSettings"]
+          "scannedFilesAndErrors", "wordRecoveryWarnings", "helpAndCredits", "compactWorkArea",
+          "resultNavigation", "previewCentering", "performanceSettings"]
 
 
 def native_plugin():
@@ -125,12 +128,18 @@ def run_case(tester, worker, docs, settings, directory, spec, plugin):
     name, language, appearance, factor, slots = spec
     directory.mkdir(parents=True, exist_ok=True)
     settings.mkdir()
+    word_samples = settings / "Old Word documents"
+    word_samples.mkdir()
+    (word_samples / "Correspondence.doc").write_bytes(dos_document("First page.\r\n\r\n  Café\tniño café.  \r\n"))
+    (word_samples / "Revision.doc").write_bytes(edited_windows_document())
     env = os.environ.copy()
     # Explicit X11 on Unix enables testing under Xvfb without an ambient Wayland session.
     env.update(QT_QPA_PLATFORM=plugin, QT_SCALE_FACTOR=factor,
                PRETTYFINDER_WORKER=str(worker), PF_QA_LANGUAGE=language, PF_QA_APPEARANCE=appearance,
                PF_QA_DOCUMENTS=str(docs), PF_QA_SETTINGS=str(settings), PF_QA_OUTPUT=str(directory),
-               PF_QA_MASTER_ICON=str(Path(__file__).resolve().parents[2] / "desktop/qt/RSC_PrettyFinder_ico.png"))
+               PF_QA_WORD_SAMPLES=str(word_samples),
+               PF_QA_MASTER_ICON=str(Path(__file__).resolve().parents[2] / "desktop/qt/RSC_PrettyFinder_ico.png"),
+               PF_QA_MASTER_LOGO=str(Path(__file__).resolve().parents[2] / "desktop/qt/RSC_PrettyFinder_logo.png"))
     if plugin == "offscreen":
         env["PF_QA_SUPPLEMENTARY"] = "1"
         slots = [s for s in slots if s != "nativeDirectoryPicker"]

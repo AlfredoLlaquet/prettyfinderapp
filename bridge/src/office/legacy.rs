@@ -13,7 +13,10 @@ const COMPOUND_SIGNATURE: &[u8; 8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1";
 
 pub(super) fn extract(mut file: File, out: &mut Output) -> Result<()> {
     let length = file.metadata()?.len();
-    ensure!(length >= 2, "corrupt_document: The Word file ends before its header.");
+    ensure!(
+        length >= 2,
+        "corrupt_document: The Word file ends before its header."
+    );
     if length >= COMPOUND_SIGNATURE.len() as u64 {
         let mut signature = [0; 8];
         file.read_exact(&mut signature)?;
@@ -42,8 +45,8 @@ pub(super) fn extract(mut file: File, out: &mut Output) -> Result<()> {
         crate::search::checkpoint()?;
         file.read_exact(chunk)?;
     }
-    let recovered = acwrd2tx::extract_with(&bytes, limits, &crate::search::stopped)
-        .map_err(document_error)?;
+    let recovered =
+        acwrd2tx::extract_with(&bytes, limits, &crate::search::stopped).map_err(document_error)?;
     drop(bytes);
 
     // AcWrd2Tx joins pieces, decodes characters, and converts paragraph breaks

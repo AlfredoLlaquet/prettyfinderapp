@@ -32,7 +32,9 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void changeEvent(QEvent *event) override;
 private:
-    enum class State { Ready, Searching, Completed, Canceled, Error };
+    enum class State { Ready, Searching, Pausing, Paused, Resuming, Completed, Canceled, Error };
+    bool searchActive() const;
+    void togglePause();
     void buildControls();
     void buildMenus();
     void readSettings();
@@ -63,6 +65,7 @@ private:
     QPushButton *browse = nullptr;
     QPushButton *search = nullptr;
     QPushButton *cancel = nullptr;
+    QPushButton *pauseButton = nullptr;
     QToolButton *options = nullptr;
     QWidget *optionsPane = nullptr;
     QComboBox *mode = nullptr;
@@ -82,6 +85,7 @@ private:
     QAction *settingsAction = nullptr;
     QAction *quitAction = nullptr;
     QAction *searchAction = nullptr;
+    QAction *pauseAction = nullptr;
     QAction *focusAction = nullptr;
     QAction *cancelAction = nullptr;
     QAction *aboutAction = nullptr;
@@ -91,7 +95,6 @@ private:
     State state = State::Ready;
     qint64 count = 0;
     qint64 filesScanned = 0;
-    qint64 errors = 0;
     QString failure;
 };
 }

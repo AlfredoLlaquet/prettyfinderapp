@@ -13,6 +13,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from document_fixtures import write_documents
+from acwrd2tx_checks import verify_acwrd2tx
 from parallel_checks import verify_parallel
 from pdf_checks import verify_pdf_streaming
 from search_benchmark import benchmark
@@ -277,13 +278,14 @@ def verify_native_names(worker, root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worker", type=Path, required=True)
-    parser.add_argument("--require-doc", action="store_true", help="also verify genuine Word 97 short streams with an empty converter PATH")
+    parser.add_argument("--require-doc", action="store_true", help="also test Word for DOS, early Windows files and short Word 97 streams without external converters")
     args = parser.parse_args()
     worker = args.worker.resolve(strict=True)
     with TemporaryDirectory(prefix="Pretty Finder test ") as temp:
         root = Path(temp)
         verify_documents(worker, root / "all formats")
         if args.require_doc:
+            verify_acwrd2tx(worker)
             verify_small_word(worker, root / "small binary Word")
         verify_modes(worker, root / "markup")
         verify_scan_counts(worker, root / "scan counts")

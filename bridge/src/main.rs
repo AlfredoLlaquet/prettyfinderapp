@@ -40,7 +40,9 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let Some(command @ ("search" | "search-live" | "preview")) = command else {
-        eprintln!("Usage: prettyfinder-worker <search|search-live|preview|--version|--parallelism>");
+        eprintln!(
+            "Usage: prettyfinder-worker <search|search-live|preview|--version|--parallelism>"
+        );
         return ExitCode::from(2);
     };
     if arguments.next().is_some() {

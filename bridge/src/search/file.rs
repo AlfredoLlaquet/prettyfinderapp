@@ -79,7 +79,11 @@ pub(super) enum ScanResult {
 
 impl From<bool> for ScanResult {
     fn from(scanned: bool) -> Self {
-        if scanned { Self::Searched(Vec::new()) } else { Self::Skipped }
+        if scanned {
+            Self::Searched(Vec::new())
+        } else {
+            Self::Skipped
+        }
     }
 }
 

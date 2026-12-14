@@ -34,6 +34,10 @@ QString verifyApplicationIcon(const QIcon &icon, QJsonObject &evidence)
     if (resource.isNull() || resource.convertToFormat(QImage::Format_RGBA8888) !=
                              master.convertToFormat(QImage::Format_RGBA8888))
         return "Embedded artwork differs from the supplied detective icon";
+    const QImage logo(qEnvironmentVariable("PF_QA_MASTER_LOGO"));
+    const QImage embeddedLogo(":/art/RSC_PrettyFinder_logo.png");
+    if (logo.isNull() || logo == master || embeddedLogo != logo)
+        return "The About dialog must use the separate Pretty Finder™ logo";
     if (icon.isNull())
         return "Window has no application icon";
 

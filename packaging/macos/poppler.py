@@ -57,8 +57,8 @@ def build(work, sources, notices, prefix, cpu):
                 "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-headerpad_max_install_names",
                 f"-DCMAKE_OSX_ARCHITECTURES={cpu}", f"-DCMAKE_PREFIX_PATH={prefix}",
                 "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF"]
-    if os.environ.get("CMAKE_OSX_DEPLOYMENT_TARGET"):
-        settings.append("-DCMAKE_OSX_DEPLOYMENT_TARGET=" + os.environ["CMAKE_OSX_DEPLOYMENT_TARGET"])
+    if os.environ.get("MACOSX_DEPLOYMENT_TARGET"):
+        settings.append("-DCMAKE_OSX_DEPLOYMENT_TARGET=" + os.environ["MACOSX_DEPLOYMENT_TARGET"])
     subprocess.run(["cmake", "-S", src, "-B", out, "-G", "Ninja", *settings], check=True)
     subprocess.run(["cmake", "--build", out, "--target", "pdftotext", "pdftoppm", "--parallel", "3"], check=True)
     for item in (patch, Path(__file__).resolve(), HERE / "macho.py", HERE / "package.py"):

@@ -212,6 +212,6 @@ impl<R: Read> Xml<R> {
                 "resource_limit: Office XML working unit"
             );
         }
-        Ok(String::from_utf8(writer.into_inner()).map_err(invalid)?)
+        String::from_utf8(writer.into_inner()).map_err(invalid)
     }
 }

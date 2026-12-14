@@ -8,6 +8,8 @@
 #include <QJsonDocument>
 #include <QThread>
 #include <cstdio>
+#include <iostream>
+#include <string>
 
 namespace {
 bool writeFile(const QString &path, const QByteArray &bytes)
@@ -46,9 +48,11 @@ QJsonObject SearchStream::request() const
 
 int replaySearchStream()
 {
-    QFile input, output;
-    if (!input.open(stdin, QIODevice::ReadOnly) || !output.open(stdout, QIODevice::WriteOnly)) return 1;
-    const QByteArray request = input.readAll();
+    QFile output;
+    std::string firstLine;
+    // A live search keeps standard input open for pause, resume and cancel.
+    if (!std::getline(std::cin, firstLine) || !output.open(stdout, QIODevice::WriteOnly)) return 1;
+    const QByteArray request = QByteArray::fromStdString(firstLine);
     const QDir directory(QJsonDocument::fromJson(request).object().value("folder").toString());
     QFile first(directory.filePath("first.jsonl")), rest(directory.filePath("rest.jsonl"));
     if (!first.open(QIODevice::ReadOnly) || !rest.open(QIODevice::ReadOnly)

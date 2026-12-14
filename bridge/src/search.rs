@@ -53,7 +53,11 @@ struct SearchQuery {
     window_width: Option<usize>,
 }
 
-pub(crate) fn run<W: Write>(req: SearchRequest, sink: &mut Emitter<W>, controls: Option<control::Controls>) -> io::Result<()> {
+pub(crate) fn run<W: Write>(
+    req: SearchRequest,
+    sink: &mut Emitter<W>,
+    controls: Option<control::Controls>,
+) -> io::Result<()> {
     if req.query.is_empty() {
         return sink.error(Failure::new("query", "Enter a search expression"), None);
     }
@@ -87,7 +91,11 @@ pub(crate) fn run<W: Write>(req: SearchRequest, sink: &mut Emitter<W>, controls:
     }
     let query = SearchQuery {
         matcher,
-        window_width: crate::documents::text_stream::window_width(&req.query, req.regex, req.case_sensitive),
+        window_width: crate::documents::text_stream::window_width(
+            &req.query,
+            req.regex,
+            req.case_sensitive,
+        ),
     };
     pool::run(&req, &folder, query, pattern, sink, controls)
 }

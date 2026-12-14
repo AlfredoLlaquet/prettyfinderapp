@@ -18,7 +18,6 @@ pub(super) fn parse(xml: &str) -> Result<Document<'_>> {
         ParsingOptions {
             allow_dtd: false,
             nodes_limit: MAX_XML_NODES,
-            ..Default::default()
         },
     )
     .map_err(|e| match e {

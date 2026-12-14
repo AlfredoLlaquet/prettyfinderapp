@@ -69,6 +69,7 @@ void showCredits(QWidget *parent, bool licenses)
         list->setCurrentRow(0);
         dialog.resize(QSize(760, 480).boundedTo(dialog.screen()->availableGeometry().size() * 0.88));
     } else {
+        dialog.setMinimumWidth(qMin(490, dialog.screen()->availableGeometry().width() * 9 / 10));
         layout->setContentsMargins(20, 16, 20, 16);
         layout->setSpacing(12);
         auto *header = new QHBoxLayout;

@@ -41,7 +41,8 @@ check_installation() {
     done
     test ! -e "$installed/files/bin/acwrd2tx"
     test ! -e "$installed/files/bin/antiword"
-    test -s "$installed/files/share/doc/prettyfinder/LICENSES/rust/DEPENDENCIES.md"
+    cmp "$root/bridge/acwrd2tx/LICENSE" "$installed/files/share/doc/prettyfinder/LICENSES/AcWrd2Tx.txt"
+    grep -F '| acwrd2tx |' "$installed/files/share/doc/prettyfinder/LICENSES/rust/DEPENDENCIES.md"
     test -s "$installed/files/share/doc/prettyfinder/LICENSES/native/poppler/COPYING"
     test -s "$installed/files/share/doc/prettyfinder/LICENSES/native/poppler-data/COPYING"
     test -s "$installed/files/share/metainfo/$id.metainfo.xml"

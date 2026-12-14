@@ -16,6 +16,8 @@ const char *iconName(pf::ButtonIcon icon)
     case ButtonIcon::Browse: return "folder-open";
     case ButtonIcon::Search: return "search";
     case ButtonIcon::Cancel: return "circle-stop";
+    case ButtonIcon::Pause: return "pause";
+    case ButtonIcon::Resume: return "resume";
     case ButtonIcon::Options: return "sliders-horizontal";
     case ButtonIcon::Details: return "list";
     case ButtonIcon::OpenOriginal: return "external-link";

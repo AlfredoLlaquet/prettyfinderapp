@@ -1,0 +1,120 @@
+name: Build and test Pretty Finder 0.5.0
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - .github/workflows/build.yml
+      - .github/workflows/freebsd-package.yml
+      - .github/workflows/flatpak.yml
+      - .github/workflows/macos.yml
+      - .github/workflows/windows.yml
+      - .github/scripts/**
+      - bridge/**
+      - desktop/**
+      - cmake/**
+      - tests/**
+      - tools/**
+      - packaging/**
+      - CMakeLists.txt
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_BUILD_JOBS: '2'
+
+jobs:
+  macos:
+    uses: ./.github/workflows/macos.yml
+
+  windows:
+    uses: ./.github/workflows/windows.yml
+
+  linux:
+    uses: ./.github/workflows/flatpak.yml
+
+  source:
+    name: Corresponding source and Rust dependencies
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and verify the source archive offline
+        id: source
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p native-out/source
+          version=$(cargo metadata --no-deps --locked --format-version 1 --manifest-path bridge/Cargo.toml |
+            jq -er '.packages[] | select(.name == "prettyfinder-worker") | .version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          archive="native-out/source/prettyfinder-$version-source-$GITHUB_SHA.tar.gz"
+          python3 tools/source_bundle.py --output "$archive"
+          (cd native-out/source && sha256sum -- *.tar.gz > SHA256SUMS)
+          unpack=$(mktemp -d)
+          tar -xzf "$archive" -C "$unpack"
+          cd "$unpack"/prettyfinder-*
+          test "$(cat SOURCE-REVISION.txt)" = "$GITHUB_SHA"
+          CARGO_HOME="$unpack/cargo-home" cargo test --workspace --offline --locked --manifest-path bridge/Cargo.toml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prettyfinder-corresponding-source
+          path: native-out/source/
+          compression-level: 0
+          if-no-files-found: error
+
+  freebsd:
+    name: FreeBSD ${{ matrix.release }} amd64, pkg and native X11
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['14.4', '15.1']
+    uses: ./.github/workflows/freebsd-package.yml
+    with:
+      release: ${{ matrix.release }}
+
+  freebsd14-install:
+    name: Install the FreeBSD 14.x package on FreeBSD 14.5 amd64
+    needs: freebsd
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: prettyfinder-freebsd-14.4-amd64
+          path: native-out/packages
+      - name: Verify the package from the 14.4 build
+        working-directory: native-out/packages
+        run: sha256sum -c SHA256SUMS
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: '14.5'
+          arch: x86_64
+          sync: rsync
+          copyback: 'false'
+          prepare: |
+            set -eu
+            pkg install -y python3 xorg-vfbserver openbox dbus dejavu
+            dbus-uuidgen --ensure
+          run: |
+            set -eu
+            test "$(freebsd-version -u | cut -d- -f1)" = '14.5'
+            test "$(pkg config ABI)" = 'FreeBSD:14:amd64'
+            pkg install -y "$PWD"/native-out/packages/*-FreeBSD-14-amd64.pkg
+            version=$(pkg query '%v' prettyfinder)
+            test "$(/usr/local/bin/prettyfinder-worker --version)" = "prettyfinder-worker $version"
+            pw useradd -n pftest -m -s /bin/sh
+            cp -R tests/desktop /home/pftest/desktop
+            cp packaging/x11-tests.sh /home/pftest/x11-tests.sh
+            su pftest -c 'set -eu
+              cd /home/pftest
+              sh x11-tests.sh /usr/local/bin/prettyfinder --smoke-test
+              python3 desktop/worker_suite.py --worker /usr/local/bin/prettyfinder-worker --require-doc'

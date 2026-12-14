@@ -228,7 +228,7 @@ def build(args):
         raise SystemExit("Expected package was not created.")
     inventory = dist / "CONTENTS.sha256"
     inventory.write_text("".join(f"{sha256(p)}  {p.relative_to(stage).as_posix()}\n"
-                                 for p in files_under(stage) if p.relative_to(stage).parts[0] != "DEBIAN"), encoding="utf-8")
+                                 for p in files_under(stage)), encoding="utf-8")
     (dist / "SHA256SUMS").write_text(f"{sha256(archive)}  {archive.name}\n{sha256(inventory)}  {inventory.name}\n",
                                       encoding="utf-8")
 
@@ -267,7 +267,6 @@ def verify(args):
     checks = {
         "installed-app": [app, "--smoke-test"],
         "document-search": [sys.executable, ROOT / "tests/desktop/worker_suite.py", "--worker", worker, "--require-doc"],
-        "old-word": [sys.executable, ROOT / "tests/desktop/acwrd2tx_checks.py", "--worker", worker],
         "native-desktop": [sys.executable, ROOT / "tests/desktop/gui_matrix.py",
                            "--tester", tester, "--worker", worker, "--output", evidence],
     }

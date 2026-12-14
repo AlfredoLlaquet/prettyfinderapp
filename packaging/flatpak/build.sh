@@ -50,8 +50,10 @@ cmp source/bridge/Cargo.lock sources/manifest/source/bridge/Cargo.lock
 test -s sources/manifest/source/.cargo/config.toml
 test -s sources/manifest/source/bridge/acwrd2tx/src/lib.rs
 test -d sources/manifest/source/vendor
-test -s sources/downloads/*/poppler-data-*.tar.gz
-test -s sources/downloads/*/poppler-*.tar.xz
+for source in sources/downloads/*/poppler-data-*.tar.gz sources/downloads/*/poppler-*.tar.xz; do
+    expected=$(basename "$(dirname "$source")")
+    printf '%s  %s\n' "$expected" "$source" | sha256sum --check
+done
 (
     cd sources
     find manifest downloads -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS

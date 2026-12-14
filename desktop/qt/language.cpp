@@ -19,6 +19,84 @@ const QHash<QByteArray, QString> &spanish()
         {"%1 files scanned", "%1 archivos examinados"}, {"1 file scanned", "1 archivo examinado"},
         {"%1 matches", "%1 coincidencias"}, {"1 match", "1 coincidencia"},
         {"%1 errors", "%1 errores"}, {"1 error", "1 error"},
+        {"%1 warnings", "%1 avisos"}, {"1 warning", "1 aviso"},
+        {"Warning", "Aviso"}, {"Error", "Error"},
+        {"Check the recovered Word text against the original document.",
+         "Compara el texto recuperado de Word con el documento original."},
+        // AcWrd2Tx sends one explanation per line. Keep each translation
+        // independent so a document can report several recovery problems.
+        {"Some field markers do not match. The text around those fields may be incomplete.",
+         "Algunos marcadores de campo no coinciden. Puede faltar texto cerca de esos campos."},
+        {"An unpaired UTF-16 surrogate was replaced with the Unicode replacement character.",
+         "AcWrd2Tx ha sustituido una secuencia UTF-16 incompleta por el carácter de sustitución de Unicode."},
+        {"AcWrd2Tx kept the stored order of Arabic or Hebrew text. Older files may store letters in display order.",
+         "AcWrd2Tx ha conservado el orden en que se guardó el texto árabe o hebreo. Algunos archivos antiguos guardan las letras en el orden en que aparecen en pantalla."},
+        {"The selected code page leaves some bytes undefined. Each appears as a Unicode replacement character.",
+         "La página de códigos seleccionada no define algunos bytes. En su lugar aparece el carácter de sustitución de Unicode."},
+        {"An older Mac Roman currency sign may represent a euro sign on newer systems.",
+         "Un símbolo monetario de una versión antigua de Mac Roman puede representar el euro en sistemas más modernos."},
+        {"A Mac Roman euro sign may represent a currency sign from an older system.",
+         "El signo del euro de Mac Roman puede corresponder a un símbolo monetario de un sistema anterior."},
+        {"AcWrd2Tx could not identify some Macintosh symbols. It used a replacement character for each one.",
+         "AcWrd2Tx no ha podido identificar algunos símbolos de Macintosh. En su lugar ha usado un carácter de sustitución."},
+        {"AcWrd2Tx omitted an unrecognized control character.",
+         "AcWrd2Tx ha omitido un carácter de control que no ha podido identificar."},
+        {"The document contains control characters that may have depended on a particular text encoding.",
+         "El documento contiene caracteres de control que podrían depender de una codificación específica."},
+        {"The document uses private Unicode characters. Their appearance may depend on the original font.",
+         "El documento contiene caracteres Unicode de uso privado. Su aspecto puede depender de la fuente original."},
+        {"Two extra paragraph marks follow the notes and headers. AcWrd2Tx kept only the declared text.",
+         "Hay dos marcas de párrafo adicionales tras las notas y los encabezados. AcWrd2Tx ha conservado solo el texto que figura en el índice del documento."},
+        {"AcWrd2Tx inferred Japanese from the document's font table. Some symbols may differ.",
+         "Por las fuentes del documento, AcWrd2Tx ha deducido que el texto está en japonés. Algunos símbolos pueden variar."},
+        {"AcWrd2Tx replaced an unrecognized Japanese character with U+FFFD.",
+         "AcWrd2Tx ha sustituido un carácter japonés que no ha podido identificar por el carácter de sustitución de Unicode (U+FFFD)."},
+        {"AcWrd2Tx inferred Traditional Chinese from the document's header and fonts. Some symbols may differ.",
+         "Por la cabecera y las fuentes del documento, AcWrd2Tx ha deducido que el texto está en chino tradicional. Algunos símbolos pueden variar."},
+        {"AcWrd2Tx replaced an unrecognized Traditional Chinese character with U+FFFD.",
+         "AcWrd2Tx ha sustituido un carácter chino tradicional que no ha podido identificar por el carácter de sustitución de Unicode (U+FFFD)."},
+        {"AcWrd2Tx used the document's language and font information. Some characters may differ.",
+         "AcWrd2Tx ha usado la información sobre el idioma y las fuentes del documento. Algunos caracteres pueden variar."},
+        {"AcWrd2Tx could not verify some Word 6 or Word 95 table formatting. Rows may run together.",
+         "AcWrd2Tx no ha podido comprobar el formato de algunas tablas de Word 6 o Word 95. Es posible que se hayan unido varias filas."},
+        {"The Word header has a nonstandard extension. AcWrd2Tx used the common text records.",
+         "La cabecera del archivo de Word contiene una extensión no estándar. AcWrd2Tx ha usado los registros de texto comunes a las distintas versiones."},
+        {"Word recorded tracked deletions. The recovered text may include deleted passages. Review it before sharing.",
+         "El control de cambios de Word registró eliminaciones. El texto recuperado puede incluir pasajes borrados. Revísalo antes de compartirlo."},
+        {"A Word story index is missing. Extra paragraph marks or unused text may remain.",
+         "Falta el índice de una sección del documento de Word. Pueden quedar marcas de párrafo adicionales o fragmentos de texto en desuso."},
+        {"Word for OS/2 support is experimental. Hidden text and tracked deletions may appear.",
+         "La lectura de archivos de Word para OS/2 es experimental. Pueden aparecer texto oculto y pasajes borrados con el control de cambios."},
+        {"Early Word for Windows support is experimental. Hidden text and tracked deletions may appear.",
+         "La lectura de archivos de las primeras versiones de Word para Windows es experimental. Pueden aparecer texto oculto y pasajes borrados con el control de cambios."},
+        {"AcWrd2Tx omitted the separate glossary in this template.",
+         "AcWrd2Tx ha omitido el glosario independiente de esta plantilla."},
+        {"AcWrd2Tx interprets byte 160 as a nonbreaking space in this OS/2 document.",
+         "AcWrd2Tx interpreta el byte 160 de este documento de OS/2 como un espacio de no separación."},
+        {"The document language suggests the encoding. Individual fonts may differ.",
+         "AcWrd2Tx ha deducido la codificación a partir del idioma del documento. Algunas fuentes pueden usar otra codificación."},
+        {"The document language is uncertain. All printable stories use only ASCII bytes.",
+         "No se ha podido determinar el idioma del documento. Todo el texto imprimible usa caracteres ASCII."},
+        {"AcWrd2Tx could not verify some table boundaries. Tabs may replace row endings.",
+         "AcWrd2Tx no ha podido comprobar los límites de algunas tablas. Pueden aparecer tabulaciones en lugar de finales de fila."},
+        {"SCO Xenix Word support is experimental. Only ASCII text has been checked. Hidden text may appear.",
+         "La lectura de archivos de Word para SCO Xenix es experimental. Solo se ha comprobado el texto ASCII. Puede aparecer texto oculto."},
+        {"Word for DOS support is experimental. Printer symbols, hidden text and note placement may differ.",
+         "La lectura de archivos de Word para DOS es experimental. Pueden variar los símbolos de impresora, el texto oculto y la posición de las notas."},
+        {"No DOS code page is recorded. All text bytes are in the ASCII range.",
+         "El documento no indica qué página de códigos de DOS usa. Todo el texto está en el intervalo ASCII."},
+        {"AcWrd2Tx could not verify some paragraph formatting. Table rows or cells may run together.",
+         "AcWrd2Tx no ha podido comprobar el formato de algunos párrafos. Es posible que se hayan unido filas o celdas de una tabla."},
+        {"AcWrd2Tx ignored extra field markers inside instructions after checking the document's field index.",
+         "Tras comprobar el índice de campos del documento, AcWrd2Tx ha omitido los marcadores de campo adicionales dentro de las instrucciones."},
+        {"Classic Macintosh Word support is experimental. AcWrd2Tx assumes Mac Roman for most text. Other fonts may change the meaning of characters. Hidden text may appear.",
+         "La lectura de archivos de Word para Macintosh clásico es experimental. AcWrd2Tx interpreta la mayor parte del texto con la codificación Mac Roman. Otras fuentes pueden cambiar el significado de los caracteres. Puede aparecer texto oculto."},
+        {"AcWrd2Tx could not verify the Macintosh font records and used Mac Roman throughout.",
+         "AcWrd2Tx no ha podido comprobar los registros de fuentes de Macintosh y ha usado Mac Roman para todo el documento."},
+        {"This resembles a Word 1 document for Macintosh. AcWrd2Tx assumes Mac Roman and reads notes in storage order.",
+         "El documento parece de Word 1 para Macintosh. AcWrd2Tx usa la codificación Mac Roman y lee las notas en el orden en que se guardaron."},
+        {"The input has no recognized Word document signature.",
+         "El archivo no contiene ninguna de las firmas de Word que reconoce AcWrd2Tx."},
         {"&File", "&Archivo"}, {"&Help", "A&yuda"}, {"&Language", "&Idioma"}, {"&Search", "&Buscar"},
         {"About Pretty Finder™", "Acerca de Pretty Finder™"},
         {"View", "Vista"}, {"Result view", "Vista de resultados"},
@@ -28,8 +106,8 @@ const QHash<QByteArray, QString> &spanish()
         {"Previous files", "Archivos anteriores"}, {"Next files", "Archivos siguientes"},
         {"Files %1–%2 of %3", "Archivos %1–%2 de %3"},
         {"Previous matches", "Coincidencias anteriores"}, {"Next matches", "Coincidencias siguientes"},
-        {"Errors %1–%2 of %3", "Errores %1–%2 de %3"},
-        {"Previous errors", "Errores anteriores"}, {"Next errors", "Errores siguientes"},
+        {"Messages %1–%2 of %3", "Mensajes %1–%2 de %3"},
+        {"Previous messages", "Mensajes anteriores"}, {"Next messages", "Mensajes siguientes"},
         {"The temporary result store could not be used.", "No se ha podido acceder al almacenamiento temporal de resultados."},
         {"Search input is too long.", "El texto de búsqueda es demasiado largo."},
         {"Copy match", "Copiar coincidencia"}, {"Copying match…", "Copiando coincidencia…"},
@@ -42,6 +120,9 @@ const QHash<QByteArray, QString> &spanish()
          "Pretty Finder™ es el sucesor de Hello Needle, que nació a partir de Clapgrep, de Leopold Luley y sus colaboradores."},
         {"Pretty Finder™ logo", "Logotipo de Pretty Finder™"},
         {"Browse…", "Examinar…"}, {"Cancel search", "Cancelar búsqueda"}, {"Cancel", "Cancelar"},
+        {"Pause search", "Pausar búsqueda"}, {"Resume search", "Reanudar búsqueda"},
+        {"Pause", "Pausar"}, {"Resume", "Reanudar"},
+        {"Pausing… %1", "Pausando… %1"}, {"Paused · %1", "En pausa · %1"}, {"Resuming… %1", "Reanudando… %1"},
         {"Case sensitive", "Distinguir mayúsculas y minúsculas"}, {"Choose a folder", "Elegir una carpeta"},
         {"Choose a folder.", "Selecciona una carpeta."}, {"Choose a local folder", "Elige una carpeta local"},
         {"Choose folder…", "Elegir carpeta…"}, {"Close", "Cerrar"},
@@ -179,11 +260,24 @@ QString workerError(const QJsonObject &event)
         {"unsupported_encoding", "The text encoding is unsupported."}, {"invalid_document", "The document could not be decoded."},
         {"corrupt_document", "The document could not be decoded."}
     };
-    const QString details = event.value("message").toString().trimmed();
+    QString details = event.value("message").toString().trimmed();
+    const auto prefix = code + QStringLiteral(": ");
+    if (!code.isEmpty() && details.startsWith(prefix)) details.remove(0, prefix.size());
     if (active == "en" && !details.isEmpty()) return details;
+    if (active == "es") details = spanish().value(details.toUtf8(), details);
     const QString category = ui(errors.value(code, "The document could not be decoded."));
     if (!details.isEmpty() && details != category)
         return category + QLatin1Char('\n') + details;
     return category;
+}
+
+QString workerWarning(const QJsonObject &event)
+{
+    const auto details = event.value("message").toString().trimmed();
+    if (event.value("code") != "word_recovery") return details;
+    QStringList lines{ui("Check the recovered Word text against the original document.")};
+    for (const auto &line : details.split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+        lines << (active == "es" ? spanish().value(line.toUtf8(), line) : line);
+    return lines.join(QLatin1Char('\n'));
 }
 }

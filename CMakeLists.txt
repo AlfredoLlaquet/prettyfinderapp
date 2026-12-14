@@ -90,7 +90,6 @@ else()
         add_executable(prettyfinder-launcher WIN32 packaging/windows-launcher.c "${CMAKE_BINARY_DIR}/windows.rc")
         set_target_properties(prettyfinder-launcher PROPERTIES OUTPUT_NAME "prettyfinder"
             RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/launcher" AUTOMOC OFF AUTOUIC OFF)
-        target_compile_definitions(prettyfinder-launcher PRIVATE $<$<COMPILE_LANGUAGE:RC>:PRETTY_FINDER_LAUNCHER>)
         target_link_libraries(prettyfinder-launcher PRIVATE user32)
         add_dependencies(prettyfinder-launcher prettyfinder-icons)
         set_source_files_properties("${CMAKE_BINARY_DIR}/windows.rc" TARGET_DIRECTORY prettyfinder prettyfinder-launcher
