@@ -320,3 +320,5 @@ This edition lists all 210 tracked files. Each link opens the file in this revis
 | [tests/desktop/worker_suite.py](tests/desktop/worker_suite.py) | Runs document and source searches, preview, error recovery, filter, parallelism and old Word checks. |
 | [tests/installer/runtime-check.py](tests/installer/runtime-check.py) | Exercises installed Word and PDF readers, checks previews and compares each original document with its initial checksum. |
 | [tests/installer/verify-windows.ps1](tests/installer/verify-windows.ps1) | Tests the Windows installer, shortcuts, clean launch, Spanish repair, and uninstall in a disposable profile. |
+
+[Full installation run 49250010614](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49250010614) uses commit `25eb06d1a40c6fef5016b090edc96d9716015489`. Check the jobs and artifacts from that run before proceeding.
