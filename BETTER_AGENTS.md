@@ -52,7 +52,7 @@ Local Linux tests passed in a clean source extraction with an empty Cargo direct
 
 The first build passed package installation on FreeBSD 14.4, 14.5 and 15.1. The Apple silicon and Windows builds passed. Windows installation, repair and removal passed on Windows Server 2025 x64 and Windows 11 on Arm. The second Linux run exported both files, but the container uploaded just one file under a nested path. The installation job could not find the bundle. The workflow now uploads one folder relative to the checkout and verifies both downloads against their original SHA-256 digests before installation.
 
-[Full installation run 49250010614](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49250010614) uses `25eb06d1a40c6fef5016b090edc96d9716015489`. It passed the Linux desktop and Flatpak tests, including the installation, update and removal of the actual bundle. The downloaded application source and Linux source archives contain the correct commit, original artwork, locked Rust sources and license. No application files have changed since that build.
+[Full installation run 49250010614](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49250010614) uses `25eb06d1a40c6fef5016b090edc96d9716015489`. It passed the Linux desktop and Flatpak tests, including the installation, update and removal of the actual bundle. The downloaded application source and Linux source archives contain the correct commit, original artwork, locked Rust sources and license. The same source passed installation on FreeBSD 14.4, 14.5 and 15.1, Windows Server 2025 x64 and Windows 11 on Arm. Independently downloaded copies of the FreeBSD packages passed inventory checks. A second offline build from the published build artifact passed the installed document tests and all 12 supplementary desktop scenarios. No application files have changed since that build.
 
 ### How to publish a verified version
 
@@ -62,7 +62,7 @@ The [release workflow](.github/workflows/release.yml) is separate from applicati
 
 ### Current status
 
-The complete package tests are still running. In particular, MacPorts has to build Python from source on Intel. The first run is useful for diagnosing platform issues. Use only a complete successful run for publication. Wait for the FreeBSD, Windows and Mac installation checks on the final revision. Verify the draft and immutable release, then update download links, fast-forward the default branch and add the successor notice to both branches of Hello Needle.
+[The Apple silicon test](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49250010614/job/151517408384) timed out after the first simulated Control–Down Arrow in the default window. The same test passed on the first revision. The application’s window, shortcuts and test code have not changed between runs. The Intel build is still in progress. Repeat the failed job on the exact same commit, including the native application tests, and inspect any recurrence. Wait for the universal disk image to pass installation on both processors. Only a fully successful run qualifies for publication. Verify the draft and immutable release, then update download links, fast-forward the default branch and add the successor notice to both branches of Hello Needle.
 
 ## Repository file map
 
