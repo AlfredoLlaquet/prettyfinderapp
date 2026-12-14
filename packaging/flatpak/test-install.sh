@@ -47,6 +47,8 @@ check_installation() {
     test -s "$installed/files/share/doc/prettyfinder/LICENSES/native/poppler-data/COPYING"
     test -s "$installed/files/share/metainfo/$id.metainfo.xml"
     test -s "$installed/files/share/icons/hicolor/128x128/apps/$id.png"
+    test -s "$installed/files/share/icons/hicolor/512x512/apps/$id.png"
+    test ! -e "$installed/files/share/icons/hicolor/1024x1024/apps/$id.png"
     grep -Fx "Icon=$id" "$installed/files/share/applications/$id.desktop"
     flatpak run --user --env=QT_QPA_PLATFORM=xcb "$id" --version | grep -Fx "prettyfinder $version"
     flatpak run --user --env=QT_QPA_PLATFORM=xcb "$id" --smoke-test

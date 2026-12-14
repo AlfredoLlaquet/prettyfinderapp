@@ -143,8 +143,10 @@ mod cgroup {
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_nanos();
-            let point =
-                std::env::temp_dir().join(format!("prettyfinder cgroup {} {stamp}", std::process::id()));
+            let point = std::env::temp_dir().join(format!(
+                "prettyfinder cgroup {} {stamp}",
+                std::process::id()
+            ));
             fs::create_dir_all(point.join("team/app")).unwrap();
             let mut encoded_point = Vec::new();
             for &byte in point.as_os_str().as_bytes() {

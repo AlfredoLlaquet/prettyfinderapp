@@ -21,3 +21,9 @@ All six assignments are integrated. The Rust suite passed 184 checks, including 
 The next build checks source reconstruction offline, two FreeBSD packages with an additional 14.5 installation, the Linux desktop and Flatpak, the Windows installer on two processors and the universal macOS disk image. Check the first failing step and its logs in each job, correct the source, then verify every affected package on the same revision. Do not publish a failed build. Complete the manual and file map, verify the release assets and their checksums, publish the immutable release, update links, promote the tested project and only then update Hello Needle. No other repository requires a write.
 
 [Package build 49247642903](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49247642903) uses commit `b612d1aa86ea5b79a607b0d72a01cee47a5c7e50`. Check the jobs and artifacts from that run before proceeding.
+
+### Linux verification
+
+The offline build passes all 184 library and worker tests, as do the local installed worker checks, five provenance tests and 12 supplementary desktop scenarios. The first package run found two failures on Linux. Qt could not see the first native window before Openbox finished starting. The X11 script now waits for Openbox to signal readiness. Flatpak accepted the build but refused to export a 1,024-pixel icon. Its manifest now omits that size, leaving ten sizes up through 512 pixels. A local export with these ten icons passed. The original masters and the other platforms retain their full resolution. The change to memory.rs is formatting only.
+
+Repeat the Linux jobs separately while the first FreeBSD, Windows and Mac jobs run. Inspect the remaining platform logs, finish the user guide and file map, remove the temporary Linux-only condition and repeat the complete build before publishing. The new screenshot in docs/letters-from-madrid.png shows a real Word for DOS match from the Qt desktop on sample documents.

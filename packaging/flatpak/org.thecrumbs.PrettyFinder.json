@@ -8,6 +8,7 @@
   "branch": "stable",
   "rename-icon": "prettyfinder",
   "separate-locales": false,
+  "cleanup": ["/share/icons/hicolor/1024x1024"],
   "finish-args": [
     "--share=ipc",
     "--socket=fallback-x11",
