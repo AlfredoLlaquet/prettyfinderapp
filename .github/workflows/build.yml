@@ -8,6 +8,7 @@ on:
       - .github/workflows/freebsd-package.yml
       - .github/workflows/flatpak.yml
       - .github/workflows/macos.yml
+      - .github/workflows/mac-installer.yml
       - .github/workflows/windows.yml
       - .github/scripts/**
       - bridge/**
@@ -28,6 +29,15 @@ env:
 jobs:
   macos:
     uses: ./.github/workflows/macos.yml
+
+  mac_installer:
+    needs: macos
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/mac-installer.yml
+    with:
+      fresh: true
 
   windows:
     uses: ./.github/workflows/windows.yml

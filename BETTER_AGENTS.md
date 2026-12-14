@@ -60,6 +60,14 @@ In ten trials on Linux with an 8,000,384-byte early Word file, the median wait f
 
 [The second Apple silicon job](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49250010614/job/151538549263) passed the navigation test. In the 514-pixel-wide dark window a different check caught a clipped folder path after the test moved the cursor to the end. The saved picture showed the last word, but the first two characters of the path had scrolled out of view. Check the first and last characters independently when the directory wraps. The [preview pane](desktop/qt/previewpane.cpp) and [desktop tests](tests/desktop/gui_tests.cpp) must agree on this behavior. The directory now reserves one pixel on each side so the cursor fits without horizontal scrolling. The local Qt comparison found 23 shifts in 3,276 combinations before the change and none after it. The desktop tests exercise 23 wrapping widths for fixed strings in addition to the temporary folder path. When testing shortcuts on macOS, make sure the application is in front before sending a keystroke. Check the selection and its highlighted preview separately.
 
+### Recovering Mac packaging after a queue cancellation
+
+[Build 49258670128](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128) tested `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. The 13 build and test jobs for all platforms passed. Both Macs passed 12 desktop scenarios, including nine combinations of language and appearance that exercised folder paths and keyboard navigation. The source and Flatpak archives matched all 213 tracked files. A separate offline installation passed 48 pairs of directory and navigation tests. Both FreeBSD packages passed independent checks of all 256 installed files.
+
+The [first](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128/job/151567934888) and [second](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128/attempts/2) disk image jobs each waited about 15 minutes without a machine. GitHub reported a shortage of Apple silicon runners. Neither attempt started the packaging script. [Pretty Writer](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49216758280) had successfully used the same machine type and 20-minute limit. [Hello Needle](https://github.com/AlfredoLlaquet/helloneedle/actions/runs/49208763770) assembled its disk on Intel and used a separate Apple silicon machine for installation.
+
+The [Mac installer workflow](.github/workflows/mac-installer.yml) now assembles the disk on Intel. The usual build passes both native applications to that workflow. After a queue cancellation, committing the original build number and source commit in `.github/mac-source.json` starts only the three remaining jobs. Verify the SHA-256 digests of both native archives, check out their exact source commit and run the original packaging script. Test the same disk image on a clean Intel Mac and a clean Apple silicon Mac. Retain the successful native builds. Never reuse a build from a different application revision.
+
 ### How to publish a verified version
 
 The [release workflow](.github/workflows/release.yml) is separate from application builds. After a successful complete build, update `.github/release.json` with the requested `version`, full `source` commit and numeric `run` identifier. Committing that file on the working branch starts publication. Do this only for an authorized release. Pushes that modify only the guide and project record leave both workflows idle.
@@ -68,13 +76,11 @@ The [release workflow](.github/workflows/release.yml) is separate from applicati
 
 ### Current status
 
-[The corrected build 49258670128](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128) uses `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. The 13 jobs that build and test each platform passed. Both Mac computers passed all 12 desktop scenarios, including the corrected directory and shortcut checks. The source and Flatpak archives match all 213 tracked files. A separate offline installation passed 48 pairs of directory and navigation tests.
-
-[The Mac disk image job](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128/job/151567934888) was canceled after 15 minutes in the queue without a runner or any executed steps. Preserve the confirmed results. Retry the interrupted job on this same revision. Check the universal image and both clean Mac installations before publishing. Verify the draft and immutable release, then update download links, fast-forward the default branch and put the successor notice at the beginning of both Hello Needle README copies.
+The native applications and their installation evidence are preserved in build 49258670128. The Mac disk image and two clean installations still need to run. Check the recovery run, verify the original and recovered downloads together and publish only when all 16 jobs have succeeded across the two runs. Then check the immutable release, update download links, fast-forward the default branch and put the successor notice at the beginning of both Hello Needle README copies.
 
 ## Repository file map
 
-This edition lists all 213 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
+This edition lists all 214 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
 
 ### Project guide and build entry points
 
@@ -104,7 +110,8 @@ This edition lists all 213 tracked files. Each link opens the file in this revis
 | [.github/workflows/build.yml](.github/workflows/build.yml) | Builds and tests all four platforms, retests the FreeBSD 14 package on 14.5 and rebuilds the Rust code offline. |
 | [.github/workflows/flatpak.yml](.github/workflows/flatpak.yml) | Builds the Linux desktop on Ubuntu and the Flatpak with KDE, then tests the downloaded bundle in a clean account. |
 | [.github/workflows/freebsd-package.yml](.github/workflows/freebsd-package.yml) | Creates a package in a fresh FreeBSD virtual machine and checks the installed programs under X11. |
-| [.github/workflows/macos.yml](.github/workflows/macos.yml) | Builds native applications on both Mac processors, assembles the universal disk image and checks it on two clean Macs. |
+| [.github/workflows/mac-installer.yml](.github/workflows/mac-installer.yml) | Checks the native applications, combines them on Intel and installs the universal disk on two clean Macs. |
+| [.github/workflows/macos.yml](.github/workflows/macos.yml) | Builds and tests both native applications on macOS 15 and saves their signed disks and library sources. |
 | [.github/workflows/release.yml](.github/workflows/release.yml) | Verifies the selected build, checks GitHub’s signed record and publishes the tested files and matching source archives. |
 | [.github/workflows/windows.yml](.github/workflows/windows.yml) | Builds the installer and runs the installation tests on Windows Server x64 and Windows 11 on Arm. |
 
