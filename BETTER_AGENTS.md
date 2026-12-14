@@ -80,7 +80,7 @@ The native applications and their installation evidence are preserved in build 4
 
 ## Repository file map
 
-This edition lists all 214 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
+This edition lists all 215 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
 
 ### Project guide and build entry points
 
@@ -104,6 +104,7 @@ This edition lists all 214 tracked files. Each link opens the file in this revis
 
 | File | What it does |
 | --- | --- |
+| [.github/mac-source.json](.github/mac-source.json) | Identifies the earlier run and source commit when only the Mac packaging and installation jobs need to be resumed. |
 | [.github/publication/release.py](.github/publication/release.py) | Checks package names, source revisions, checksums and draft contents before publishing the release. |
 | [.github/publication/test_release.py](.github/publication/test_release.py) | Exercises the release checks against small temporary archives and deliberately mismatched inputs. |
 | [.github/scripts/installer_artifacts.py](.github/scripts/installer_artifacts.py) | Splits large library source archives and computes and checks SHA-256 inventories. |
