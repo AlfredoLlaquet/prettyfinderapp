@@ -68,7 +68,9 @@ The [release workflow](.github/workflows/release.yml) is separate from applicati
 
 ### Current status
 
-A new complete build must verify the corrected folder display and Mac keyboard tests. Check the native desktop results, all installation jobs and the exact source archive for this revision. Do not mix the corrected builds with earlier packages. Verify the draft and immutable release, then update download links, fast-forward the default branch and add the successor notice to both branches of Hello Needle.
+[The corrected build 49258670128](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128) uses `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. The 13 jobs that build and test each platform passed. Both Mac computers passed all 12 desktop scenarios, including the corrected directory and shortcut checks. The source and Flatpak archives match all 213 tracked files. A separate offline installation passed 48 pairs of directory and navigation tests.
+
+[The Mac disk image job](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128/job/151567934888) was canceled after 15 minutes in the queue without a runner or any executed steps. Preserve the confirmed results. Retry the interrupted job on this same revision. Check the universal image and both clean Mac installations before publishing. Verify the draft and immutable release, then update download links, fast-forward the default branch and put the successor notice at the beginning of both Hello Needle README copies.
 
 ## Repository file map
 
@@ -341,5 +343,3 @@ This edition lists all 213 tracked files. Each link opens the file in this revis
 | [tests/desktop/worker_suite.py](tests/desktop/worker_suite.py) | Runs document and source searches, preview, error recovery, filter, parallelism and old Word checks. |
 | [tests/installer/runtime-check.py](tests/installer/runtime-check.py) | Exercises installed Word and PDF readers, checks previews and compares each original document with its initial checksum. |
 | [tests/installer/verify-windows.ps1](tests/installer/verify-windows.ps1) | Tests the Windows installer, shortcuts, clean launch, Spanish repair, and uninstall in a disposable profile. |
-
-[Corrected package build 49258670128](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258670128) uses commit `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. Check the jobs and artifacts from that run before proceeding.
