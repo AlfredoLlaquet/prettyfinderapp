@@ -50,11 +50,23 @@ Publish only the tested files, with tag `v` followed by the application version.
 
 Local Linux tests passed in a clean source extraction with an empty Cargo directory. There were 102 AcWrd2Tx tests and 82 worker tests. All five dependency-source checks passed. The installed desktop passed the smoke test and 12 supplementary scenarios with 157 checks including setup and cleanup. The worker tests retained 100,001 matches and 490 independent errors. The [guide](README.md#how-we-tested-the-reader-and-desktop) explains the six-document comparison with Hello Needle. The test inputs were local copies.
 
-FreeBSD 14.4 and 15.1 passed their package tests. The Apple silicon and Windows builds succeeded. The second Linux run exported both files, but the container uploaded just one file under a nested path. The installation job could not find the bundle. The workflow now uploads one folder relative to the checkout and verifies both downloads against their original SHA-256 digests before installation. Test the updated workflow and check the remaining platform jobs. The complete guide and map are prepared. Check the next complete build, publish and verify the release, then update the package links and fast-forward the default branch. The Hello Needle successor notice belongs on both branches of that project after Pretty Finder is available.
+The first build passed package installation on FreeBSD 14.4, 14.5 and 15.1. The Apple silicon and Windows builds passed. Windows installation, repair and removal passed on Windows Server 2025 x64 and Windows 11 on Arm. The second Linux run exported both files, but the container uploaded just one file under a nested path. The installation job could not find the bundle. The workflow now uploads one folder relative to the checkout and verifies both downloads against their original SHA-256 digests before installation.
+
+[Full installation run 49250010614](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49250010614) uses `25eb06d1a40c6fef5016b090edc96d9716015489`. It passed the Linux desktop and Flatpak tests, including the installation, update and removal of the actual bundle. The downloaded application source and Linux source archives contain the correct commit, original artwork, locked Rust sources and license. No application files have changed since that build.
+
+### How to publish a verified version
+
+The [release workflow](.github/workflows/release.yml) is separate from application builds. After a successful complete build, update `.github/release.json` with the requested `version`, full `source` commit and numeric `run` identifier. Committing that file on the working branch starts publication. Do this only for an authorized release. Pushes that modify only the guide and project record leave both workflows idle.
+
+[The publisher](.github/publication/release.py) checks ancestry, changes after the build, native job results and every downloaded Actions archive. It checks the source contents and the FreeBSD payload inventories, then signs the installers and checksum list using GitHub’s attestation service. The build identifier in that signature refers to the publication workflow. The release tag identifies the source used by the package builders. The two commits may differ in documentation and release tooling. Run `python3 -m unittest discover -s .github/publication` from the repository root with Python 3.11 or newer and zstd installed before changing how assets are checked.
+
+### Current status
+
+The complete package tests are still running. In particular, MacPorts has to build Python from source on Intel. The first run is useful for diagnosing platform issues. Use only a complete successful run for publication. Wait for the FreeBSD, Windows and Mac installation checks on the final revision. Verify the draft and immutable release, then update download links, fast-forward the default branch and add the successor notice to both branches of Hello Needle.
 
 ## Repository file map
 
-This edition lists all 210 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
+This edition lists all 213 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
 
 ### Project guide and build entry points
 
@@ -78,11 +90,14 @@ This edition lists all 210 tracked files. Each link opens the file in this revis
 
 | File | What it does |
 | --- | --- |
+| [.github/publication/release.py](.github/publication/release.py) | Checks package names, source revisions, checksums and draft contents before publishing the release. |
+| [.github/publication/test_release.py](.github/publication/test_release.py) | Exercises the release checks against small temporary archives and deliberately mismatched inputs. |
 | [.github/scripts/installer_artifacts.py](.github/scripts/installer_artifacts.py) | Splits large library source archives and computes and checks SHA-256 inventories. |
 | [.github/workflows/build.yml](.github/workflows/build.yml) | Builds and tests all four platforms, retests the FreeBSD 14 package on 14.5 and rebuilds the Rust code offline. |
 | [.github/workflows/flatpak.yml](.github/workflows/flatpak.yml) | Builds the Linux desktop on Ubuntu and the Flatpak with KDE, then tests the downloaded bundle in a clean account. |
 | [.github/workflows/freebsd-package.yml](.github/workflows/freebsd-package.yml) | Creates a package in a fresh FreeBSD virtual machine and checks the installed programs under X11. |
 | [.github/workflows/macos.yml](.github/workflows/macos.yml) | Builds native applications on both Mac processors, assembles the universal disk image and checks it on two clean Macs. |
+| [.github/workflows/release.yml](.github/workflows/release.yml) | Verifies the selected build, checks GitHub’s signed record and publishes the tested files and matching source archives. |
 | [.github/workflows/windows.yml](.github/workflows/windows.yml) | Builds the installer and runs the installation tests on Windows Server x64 and Windows 11 on Arm. |
 
 ### License texts and credits
@@ -320,5 +335,3 @@ This edition lists all 210 tracked files. Each link opens the file in this revis
 | [tests/desktop/worker_suite.py](tests/desktop/worker_suite.py) | Runs document and source searches, preview, error recovery, filter, parallelism and old Word checks. |
 | [tests/installer/runtime-check.py](tests/installer/runtime-check.py) | Exercises installed Word and PDF readers, checks previews and compares each original document with its initial checksum. |
 | [tests/installer/verify-windows.ps1](tests/installer/verify-windows.ps1) | Tests the Windows installer, shortcuts, clean launch, Spanish repair, and uninstall in a disposable profile. |
-
-[Full installation run 49250010614](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49250010614) uses commit `25eb06d1a40c6fef5016b090edc96d9716015489`. Check the jobs and artifacts from that run before proceeding.

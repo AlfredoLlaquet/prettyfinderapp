@@ -1,0 +1,52 @@
+name: Publish the verified desktop packages
+
+on:
+  push:
+    branches: [development]
+    paths: [.github/release.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-prettyfinder
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'AlfredoLlaquet/prettyfinderapp' && github.ref == 'refs/heads/development'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+      attestations: write
+      id-token: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test release checks with mismatched and incomplete packages
+        run: python3 -m unittest discover -s .github/publication
+      - name: Verify the native jobs, package inventories and matching sources
+        run: python3 -u .github/publication/release.py collect
+      - name: Sign the five tested downloads and the complete checksum list
+        id: receipt
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.pkg
+            dist/*.flatpak
+            dist/*.dmg
+            dist/*-Setup.exe
+            dist/SHA256SUMS
+          create-storage-record: false
+      - name: Verify the signatures, upload the draft, publish and check each download
+        env:
+          BUNDLE: ${{ steps.receipt.outputs.bundle-path }}
+        run: python3 -u .github/publication/release.py publish

@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Collect the tested downloads and compare every draft asset before publication."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import tomllib
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from installer_artifacts import read_checksums, sha256, write_checksums
+
+REPOSITORY = "AlfredoLlaquet/prettyfinderapp"
+API = f"repos/{REPOSITORY}"
+CANDIDATE = Path(".github/release.json")
+DIST = Path("dist")
+RECEIPT = "PrettyFinder-build.sigstore.json"
+FAMILIES = {"14.4": "14", "15.1": "15"}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def api(path):
+    return json.loads(command("gh", "api", f"{API}/{path}"))
+
+
+def candidate():
+    plan = json.loads(CANDIDATE.read_text())
+    version, revision, run = plan["version"], plan["source"], plan["run"]
+    require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) and re.fullmatch(r"[0-9a-f]{40}", revision)
+            and type(run) is int and run > 0, "Invalid release version, source commit or build number.")
+    require(os.environ["GITHUB_REPOSITORY"] == REPOSITORY and os.environ["GITHUB_REF"] == "refs/heads/development",
+            "Only the project’s working branch can publish packages.")
+    require(tomllib.loads(Path("bridge/Cargo.toml").read_text())["package"]["version"] == version,
+            "The application and release versions differ.")
+    subprocess.run(["git", "merge-base", "--is-ancestor", revision, "HEAD"], check=True)
+    permitted = {"README.md", "BETTER_AGENTS.md", str(CANDIDATE), ".github/workflows/release.yml",
+                 ".github/publication/release.py", ".github/publication/test_release.py"}
+    changed = set(command("git", "diff", "--name-only", revision, "HEAD").splitlines())
+    require(changed <= permitted, f"Application or packaging changed after testing: {changed - permitted}")
+    build = api(f"actions/runs/{run}")
+    require(build["head_sha"] == revision and build["head_branch"] == "development"
+            and build["head_repository"]["full_name"] == REPOSITORY
+            and build["path"] == ".github/workflows/build.yml" and build["conclusion"] == "success",
+            "The specified build did not complete successfully on the requested revision.")
+    jobs = api(f"actions/runs/{run}/jobs?per_page=100")
+    require(jobs["total_count"] == len(jobs["jobs"]) and len(jobs["jobs"]) >= 16
+            and all(job["conclusion"] == "success" for job in jobs["jobs"]),
+            "A release needs a complete run including the installation tests. Check for skipped jobs.")
+    return version, revision, run
+
+
+def downloads(version):
+    return {
+        "FreeBSD 14.4 and 14.5, amd64": f"prettyfinder-{version}-FreeBSD-14-amd64.pkg",
+        "FreeBSD 15.1, amd64": f"prettyfinder-{version}-FreeBSD-15-amd64.pkg",
+        "Linux, x86_64": f"PrettyFinder-{version}-Linux-x86_64.flatpak",
+        "Windows x64 and Windows 11 on Arm": f"PrettyFinder-{version}-Windows-x64-Setup.exe",
+        "macOS 15, Intel and Apple silicon": f"PrettyFinder-{version}-macOS-Universal.dmg",
+    }
+
+
+def source_name(version, revision):
+    return f"prettyfinder-{version}-source-{revision}.tar.gz"
+
+
+def fetch(item, folder, run, revision):
+    """Check the Actions archive before reading any of its contents."""
+    row = item["workflow_run"]
+    require(not item["expired"] and row["id"] == run and row["head_sha"] == revision,
+            f"Missing or mismatched build for {item['name']}")
+    target = folder / "download.zip"
+    for delay in (0, 5, 15):
+        time.sleep(delay)
+        with target.open("wb") as stream:
+            result = subprocess.run(["gh", "api", f"{API}/actions/artifacts/{item['id']}/zip"], stdout=stream)
+        if result.returncode == 0 and item["digest"] == "sha256:" + sha256(target):
+            break
+    else:
+        raise ValueError(f"Could not verify the download of {item['name']}.")
+    with zipfile.ZipFile(target) as archive:
+        for entry in archive.infolist():
+            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", entry.filename)
+                    and 0 < entry.file_size < 2**31, f"Unexpected download: {entry.filename}")
+            with archive.open(entry) as src, (folder / entry.filename).open("xb") as dst:
+                shutil.copyfileobj(src, dst, 1024 * 1024)
+    target.unlink()
+
+
+def verify_files(folder, names, sums=False):
+    expected = set(names)
+    if sums:
+        entries = read_checksums(folder / "SHA256SUMS")
+        require(set(entries) == expected, f"Wrong names in {folder}/SHA256SUMS")
+        for name, value in entries.items():
+            require(sha256(folder / name) == value, f"Checksum mismatch: {name}")
+        expected.add("SHA256SUMS")
+    actual = {f.name for f in folder.iterdir()}
+    require(actual == expected, f"Missing or unexpected downloads: {actual ^ expected}")
+
+
+def verify_freebsd(package, inventory, version, revision, system):
+    """Read each member in memory without installing the package or running scripts."""
+    rows = {}
+    for line in inventory.read_text().splitlines():
+        value, name = line.split("  ", 1)
+        require(name.startswith("usr/local/") and name not in rows and ".." not in name.split("/"),
+                f"Unexpected installed path {name}")
+        rows[name] = value
+    executables = {"usr/local/bin/prettyfinder", "usr/local/bin/prettyfinder-worker"}
+    docs = "usr/local/share/doc/prettyfinder"
+    required = executables | {f"{docs}/LICENSE", f"{docs}/NOTICE.md", f"{docs}/LICENSES/AcWrd2Tx.txt",
+                              f"{docs}/BUILD-ENVIRONMENT.json"}
+    require(required <= rows.keys() and {n for n in rows if n.startswith("usr/local/bin/")} == executables,
+            "The package is missing files or supplies an extra command.")
+    require(rows[f"{docs}/LICENSES/AcWrd2Tx.txt"] == sha256(Path("bridge/acwrd2tx/LICENSE")),
+            "The installed AcWrd2Tx license differs from the original.")
+    manifests = {}
+    seen = set()
+    with tempfile.TemporaryFile() as output:
+        subprocess.run(["zstd", "-dc", package], stdout=output, check=True)
+        output.seek(0)
+        with tarfile.open(fileobj=output, mode="r:") as archive:
+            for member in archive:
+                if member.isdir():
+                    continue
+                name = member.name.removeprefix("./").removeprefix("/")
+                require(member.isfile() and name not in seen, f"Invalid package entry: {member.name}")
+                seen.add(name)
+                with archive.extractfile(member) as f:
+                    if name in {"+MANIFEST", "+COMPACT_MANIFEST"}:
+                        manifests[name] = json.load(f)
+                        continue
+                    data = f.read()
+                require(rows.get(name) == hashlib.sha256(data).hexdigest(), f"Installed bytes differ for {name}")
+                if name in executables:
+                    require(data[:8] == b"\x7fELF\x02\x01\x01\x09" and data[18:20] == b"\x3e\x00",
+                            f"Expected FreeBSD amd64 executable: {name}")
+                if name == f"{docs}/BUILD-ENVIRONMENT.json":
+                    receipt = json.loads(data)
+    require(seen == rows.keys() | {"+MANIFEST", "+COMPACT_MANIFEST"}, "Incomplete package inventory.")
+    require((receipt["commit"], receipt["version"], receipt["corresponding_source"], receipt["machine"]) ==
+            (revision, version, source_name(version, revision), "amd64"), "FreeBSD build record disagrees.")
+    require(system + "-RELEASE" in receipt["operating_system"], "Wrong FreeBSD build system.")
+    installed = dict(line.split(" ", 1) for line in receipt["managed_packages"])
+    require(set(installed) == {"qt6-base", "qt6-svg", "qt6-translations", "sqlite3", "poppler-utils"},
+            "Unexpected FreeBSD dependencies.")
+    for info in manifests.values():
+        require(info["name"] == "prettyfinder" and info["version"] == version
+                and info["abi"] == f"FreeBSD:{FAMILIES[system]}:amd64" and info["prefix"] == "/usr/local"
+                and info["origin"] == "deskutils/prettyfinder", "Unexpected FreeBSD package identity.")
+        require({name: row["version"] for name, row in info["deps"].items()} == installed,
+                "The FreeBSD package and installed dependency versions differ.")
+    require(set(manifests["+MANIFEST"]["files"]) == {"/" + name for name in rows},
+            "FreeBSD manifest and installed paths disagree.")
+
+
+def mac_parts(folder, base):
+    names = sorted(f.name for f in folder.iterdir())
+    require(names and (names == [base] or names == [f"{base}.part{n:03}" for n in range(1, len(names)+1)]),
+            f"Missing or unexpected parts for {base}")
+    return names
+
+
+def verify_source(archive, revision, linux=False):
+    prefix = "sources/manifest/source/" if linux else f"prettyfinder-{revision[:12]}/"
+    with tarfile.open(archive, "r:*") as stream:
+        require(stream.extractfile(prefix + "SOURCE-REVISION.txt").read().decode().strip() == revision,
+                f"Wrong source in {archive.name}")
+        names = {m.name for m in stream}
+        require(any(n.startswith(prefix + "vendor/") for n in names)
+                and prefix + "bridge/acwrd2tx/src/main.rs" not in names, "Wrong Rust sources.")
+        for path in [".cargo/config.toml", "bridge/Cargo.lock", "bridge/acwrd2tx/LICENSE",
+                     "bridge/acwrd2tx/src/lib.rs", "desktop/qt/RSC_PrettyFinder_ico.png"]:
+            require(prefix + path in names, f"Missing {path}")
+            if not path.startswith(".cargo/"):
+                require(stream.extractfile(prefix + path).read() == Path(path).read_bytes(),
+                        f"Archived source differs: {path}")
+
+
+def collect(version, revision, run):
+    artifacts = api(f"actions/runs/{run}/artifacts?per_page=100")
+    by_name = {row["name"]: row for row in artifacts["artifacts"]}
+    require(artifacts["total_count"] == len(by_name), "Duplicated artifacts or incomplete list.")
+    bsd14, bsd15, linux, windows, mac = downloads(version).values()
+    source = source_name(version, revision)
+    targets = {
+        "prettyfinder-corresponding-source": [source],
+        "prettyfinder-freebsd-14.4-amd64": [bsd14, "CONTENTS.sha256"],
+        "prettyfinder-freebsd-15.1-amd64": [bsd15, "CONTENTS.sha256"],
+        "flatpak-packages": [linux, f"PrettyFinder-{version}-Linux-Flatpak-Sources.tar.xz"],
+        "windows-packages": [windows, windows.replace("Setup.exe", "Runtime-Sources.zip")],
+        "macos-packages-universal-installer": [mac],
+        "macos-packages-arm64-runtime-sources": [],
+        "macos-packages-x86_64-runtime-sources": [],
+    }
+    DIST.mkdir()
+    for artifact, names in targets.items():
+        print(f"Checking {artifact}", flush=True)
+        with tempfile.TemporaryDirectory(dir=".") as scratch:
+            folder = Path(scratch)
+            fetch(by_name[artifact], folder, run, revision)
+            if not names:
+                cpu = artifact.split("-")[2]
+                names = mac_parts(folder, f"PrettyFinder-{version}-macOS-{cpu}-Runtime-Sources.tar")
+            verify_files(folder, names, artifact.startswith("prettyfinder-") or artifact == "flatpak-packages")
+            if artifact.startswith("prettyfinder-freebsd-"):
+                verify_freebsd(folder / names[0], folder / names[1], version, revision, artifact.split("-")[2])
+                names = names[:1]
+            elif artifact == "prettyfinder-corresponding-source":
+                verify_source(folder / source, revision)
+            elif artifact == "flatpak-packages":
+                verify_source(folder / names[1], revision, linux=True)
+            elif artifact == "windows-packages":
+                with zipfile.ZipFile(folder / names[1]) as archive:
+                    require({"RUNTIME-SOURCES.json", "SHA256SUMS"} <= set(archive.namelist())
+                            and archive.testzip() is None, "Incomplete Windows library sources.")
+            for name in names:
+                (folder / name).rename(DIST / name)
+    write_checksums(DIST / "SHA256SUMS", {f.name: sha256(f) for f in DIST.iterdir()})
+    print((DIST / "SHA256SUMS").read_text())
+
+
+def notes(version, revision, run):
+    url = f"https://github.com/{REPOSITORY}"
+    base = f"{url}/releases/download/v{version}/"
+    rows = "\n".join(f"| {os_name} | [{name}]({base}{name}) |" for os_name, name in downloads(version).items())
+    return f"""Pretty Finder™ searches the documents on your computer and shows each match in context. You can use the application in English or Spanish.
+
+This first release succeeds Hello Needle. You can pause a search and resume it where you left off. The search engine reads Word 97–2003 documents directly and uses the embedded AcWrd2Tx library for earlier formats. It reports uncertain recoveries in Details. There is no separate Word utility to install.
+
+## Downloads
+
+| Computer | Download |
+| --- | --- |
+{rows}
+
+[Installation and search guide]({url}/blob/{revision}/README.md#install-pretty-finder) · [SHA-256 checksums]({base}SHA256SUMS) · [Build and installation tests]({url}/actions/runs/{run})
+
+Windows 11 on Arm runs the x64 installer through emulation. The Mac app has a local signature and has not been notarized by Apple. The Linux download is a Flatpak for x86_64.
+
+## Source and licenses
+
+[Download the application source with the locked Rust dependencies]({base}{source_name(version, revision)}). The additional files labeled Flatpak Sources and Runtime Sources contain the materials used to build the components supplied with the Linux, Windows and Mac packages. GitHub’s automatic source downloads omit the Rust dependency archives.
+
+Pretty Finder as a whole uses the GNU GPL version 3 only. [Credits, earlier contributions, and third-party licenses]({url}/blob/{revision}/NOTICE.md).
+
+Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
+"""
+
+
+def verify_uploaded(files, assets, complete=True):
+    remote = {asset["name"]: asset for asset in assets}
+    require(len(remote) == len(assets), "Duplicate release files.")
+    require(remote.keys() <= files.keys(), "Unexpected files in the release.")
+    if complete:
+        require(remote.keys() == files.keys(), f"Missing uploads: {files.keys() - remote.keys()}")
+    for name, asset in remote.items():
+        size, digest = files[name]
+        require(asset["state"] == "uploaded" and asset["size"] == size and asset["digest"] == "sha256:" + digest,
+                f"GitHub reports different contents for {name}.")
+
+
+def publish(version, revision, run):
+    tag = "v" + version
+    inventory = read_checksums(DIST / "SHA256SUMS")
+    require(set(downloads(version).values()) <= inventory.keys() and source_name(version, revision) in inventory,
+            "The verified checksum list must include every installer and the application source.")
+    verify_files(DIST, inventory.keys(), sums=True)
+    bundle = DIST / RECEIPT
+    shutil.copyfile(os.environ["BUNDLE"], bundle)
+    for name in [*downloads(version).values(), "SHA256SUMS"]:
+        subprocess.run(["gh", "attestation", "verify", DIST / name, "--repo", REPOSITORY, "--bundle", bundle,
+                        "--signer-workflow", f"{REPOSITORY}/.github/workflows/release.yml",
+                        "--source-digest", os.environ["GITHUB_SHA"]], check=True)
+
+    def state():
+        matches = [r for r in api("releases?per_page=100") if r["tag_name"] == tag]
+        require(len(matches) <= 1, "Several releases use the same tag.")
+        return matches[0] if matches else None
+
+    text = notes(version, revision, run)
+    title = f"Pretty Finder™ {version}"
+    path = Path("release-notes.md")
+    path.write_text(text, encoding="utf-8")
+    record = state()
+    if not record:
+        require(not command("git", "tag", "--list", tag), "The tag already exists without a matching release.")
+        subprocess.run(["gh", "release", "create", tag, "--draft", "--target", revision,
+                        "--title", title, "--notes-file", path], check=True)
+        record = state()
+    require(record and record["target_commitish"] == revision and record["name"] == title
+            and not record["prerelease"], "Wrong release target, title or status.")
+    release_id = record["id"]
+
+    def assets():
+        return api(f"releases/{release_id}/assets?per_page=100")
+
+    files = {f.name: (f.stat().st_size, sha256(f)) for f in DIST.iterdir()}
+    uploaded = assets()
+    if record["draft"]:
+        # A retry signs the same payload again. Only the new signature can differ.
+        prior = [a for a in uploaded if a["name"] != RECEIPT]
+        verify_uploaded(files, prior, complete=False)
+        existing = {a["name"] for a in prior}
+        for name in sorted(files.keys() - existing - {RECEIPT}):
+            print(f"Uploading {name}", flush=True)
+            subprocess.run(["gh", "release", "upload", tag, DIST / name], check=True)
+        flags = ["--clobber"] if len(prior) != len(uploaded) else []
+        subprocess.run(["gh", "release", "upload", tag, bundle, *flags], check=True)
+        verify_uploaded(files, assets())
+        record = state()
+        require(record["draft"] and record["target_commitish"] == revision
+                and record["body"].strip().splitlines() == text.strip().splitlines(),
+                "The draft target or description has changed.")
+        subprocess.run(["gh", "release", "edit", tag, "--draft=false", "--latest"], check=True)
+    else:
+        # Never change an existing release. Verify the previously published signature.
+        subprocess.run(["gh", "release", "download", tag, "--pattern", RECEIPT,
+                        "--dir", DIST, "--clobber"], check=True)
+        files[RECEIPT] = (bundle.stat().st_size, sha256(bundle))
+        subprocess.run(["gh", "attestation", "verify", DIST / "SHA256SUMS", "--repo", REPOSITORY,
+                        "--bundle", bundle], check=True)
+
+    for delay in (2, 4, 8, 16, 30, 30):
+        time.sleep(delay)
+        if subprocess.run(["gh", "release", "verify", tag]).returncode == 0:
+            break
+    else:
+        raise ValueError("Check GitHub’s immutable release record before promoting the default branch.")
+    current = api(f"releases/{release_id}")
+    verify_uploaded(files, assets())
+    require(current["immutable"] and not current["draft"] and api(f"commits/{tag}")["sha"] == revision,
+            "The published release is not locked at the expected source revision.")
+    with tempfile.TemporaryDirectory() as target:
+        for name, (size, digest) in files.items():
+            subprocess.run(["gh", "release", "verify-asset", tag, DIST / name], check=True)
+            subprocess.run(["gh", "release", "download", tag, "--pattern", name, "--dir", target], check=True)
+            copy = Path(target) / name
+            require(copy.stat().st_size == size and sha256(copy) == digest, f"Published file differs: {name}")
+            copy.unlink()
+    print(f"Verified the tag, immutable release and all {len(files)} downloads at {current['html_url']}.")
+
+
+if __name__ == "__main__":
+    {"collect": collect, "publish": publish}[sys.argv[1]](*candidate())

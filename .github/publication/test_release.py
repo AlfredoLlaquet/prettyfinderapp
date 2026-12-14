@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Exercise all release decisions locally without creating a tag or publishing files."""
+import hashlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import release
+
+
+class ReleaseChecks(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.version = release.tomllib.loads(Path("bridge/Cargo.toml").read_text())["package"]["version"]
+        self.plan = {"version": self.version, "source": "a" * 40, "run": 4567}
+
+    def test_build_identity(self):
+        plan = self.root / "plan.json"
+        plan.write_text(json.dumps(self.plan))
+        build = {"head_sha": self.plan["source"], "head_branch": "development",
+                 "head_repository": {"full_name": release.REPOSITORY},
+                 "path": ".github/workflows/build.yml", "conclusion": "success"}
+        jobs = {"total_count": 16, "jobs": [{"conclusion": "success"} for _ in range(16)]}
+
+        def reply(path):
+            return jobs if "/jobs?" in path else build
+
+        def command(*args):
+            if args[0] == "git":
+                return str(plan)
+            return "0.5.0"
+
+        with patch.object(release, "CANDIDATE", plan), patch.object(release, "api", side_effect=reply), \
+                patch.object(release, "command", side_effect=command), patch.object(subprocess, "run"), \
+                patch.dict(release.os.environ, GITHUB_REPOSITORY=release.REPOSITORY,
+                           GITHUB_REF="refs/heads/development"):
+            self.assertEqual(release.candidate(), (self.version, "a" * 40, 4567))
+            jobs["jobs"][-1]["conclusion"] = "skipped"
+            with self.assertRaisesRegex(ValueError, "skipped"):
+                release.candidate()
+            build["head_sha"] = "b" * 40
+            with self.assertRaisesRegex(ValueError, "requested revision"):
+                release.candidate()
+
+    def test_downloads(self):
+        files = release.downloads("0.5.0")
+        self.assertEqual(len(set(files.values())), 5)
+        self.assertEqual(sum(name.endswith(".pkg") for name in files.values()), 2)
+        text = release.notes("0.5.0", "a" * 40, 4567)
+        for name in files.values():
+            self.assertIn(f"/releases/download/v0.5.0/{name}", text)
+
+    def test_archive_parts(self):
+        base = "Runtime-Sources.tar"
+        for number in [1, 3]:
+            (self.root / f"{base}.part{number:03}").write_bytes(b"test")
+        with self.assertRaisesRegex(ValueError, "parts"):
+            release.mac_parts(self.root, base)
+        (self.root / f"{base}.part002").write_bytes(b"missing piece")
+        self.assertEqual(len(release.mac_parts(self.root, base)), 3)
+        (self.root / base).write_bytes(b"duplicate")
+        with self.assertRaises(ValueError):
+            release.mac_parts(self.root, base)
+
+    def test_checksums_and_unexpected_files(self):
+        item = self.root / "program.pkg"
+        item.write_bytes(b"original")
+        release.write_checksums(self.root / "SHA256SUMS", {item.name: release.sha256(item)})
+        release.verify_files(self.root, [item.name], True)
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            release.verify_files(self.root, [item.name])
+        item.write_bytes(b"modified")
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            release.verify_files(self.root, [item.name], True)
+
+    def test_uploaded_bytes(self):
+        files = {"first": (10, "a" * 64), "second": (13, "b" * 64)}
+        assets = [{"name": name, "size": size, "digest": "sha256:" + digest, "state": "uploaded"}
+                  for name, (size, digest) in files.items()]
+        release.verify_uploaded(files, assets)
+        release.verify_uploaded(files, assets[:1], complete=False)
+        for incomplete in [assets[1:], assets * 2, assets + [dict(assets[0], name="third")]]:
+            with self.assertRaises(ValueError):
+                release.verify_uploaded(files, incomplete)
+        for change in ({"size": 0}, {"digest": "sha256:" + "d"*64}, {"state": "starter"}):
+            with self.assertRaisesRegex(ValueError, "different contents"):
+                release.verify_uploaded(files, [dict(assets[0], **change), assets[1]])
+
+    def test_freebsd_package(self):
+        revision = self.plan["source"]
+        version = self.plan["version"]
+        package = self.root / "prettyfinder.pkg"
+        record = {"commit": revision, "machine": "amd64", "operating_system": "15.1-RELEASE-p2",
+                  "version": version, "corresponding_source": release.source_name(version, revision)}
+        deps = ["sqlite3", "qt6-base", "qt6-svg", "qt6-translations", "poppler-utils"]
+        record["managed_packages"] = [f"{name} 2" for name in deps]
+        binary = b"\x7fELF\x02\x01\x01\x09" + b"\x00" * 10 + b"\x3e\x00"
+        docs = "usr/local/share/doc/prettyfinder/"
+        parts = {"usr/local/bin/prettyfinder": binary, "usr/local/bin/prettyfinder-worker": binary,
+                 docs + "BUILD-ENVIRONMENT.json": json.dumps(record).encode(),
+                 docs + "LICENSES/AcWrd2Tx.txt": Path("bridge/acwrd2tx/LICENSE").read_bytes(),
+                 docs + "LICENSE": b"GPL", docs + "NOTICE.md": b"Credits"}
+        manifest = {"name": "prettyfinder", "origin": "deskutils/prettyfinder", "abi": "FreeBSD:15:amd64",
+                    "prefix": "/usr/local", "version": version, "files": {"/"+p: "" for p in parts},
+                    "deps": {name: {"version": "2"} for name in deps}}
+        inventory = self.root / "CONTENTS.sha256"
+        checksums = {p: hashlib.sha256(data).hexdigest() for p, data in parts.items()}
+        release.write_checksums(inventory, checksums)
+        for name in ["+COMPACT_MANIFEST", "+MANIFEST"]:
+            parts[name] = json.dumps(manifest).encode()
+        with tarfile.open(self.root / "payload.tar", "w") as archive:
+            for name, data in parts.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                archive.addfile(member, io.BytesIO(data))
+        subprocess.run(["zstd", "-q", self.root / "payload.tar", "-o", package], check=True)
+        release.verify_freebsd(package, inventory, version, revision, "15.1")
+        with self.assertRaisesRegex(ValueError, "build record"):
+            release.verify_freebsd(package, inventory, version, "b" * 40, "15.1")
+        checksums["usr/local/bin/acwrd2tx"] = "a" * 64
+        release.write_checksums(inventory, checksums)
+        with self.assertRaisesRegex(ValueError, "extra command"):
+            release.verify_freebsd(package, inventory, version, revision, "15.1")
+
+
+if __name__ == "__main__":
+    unittest.main()
