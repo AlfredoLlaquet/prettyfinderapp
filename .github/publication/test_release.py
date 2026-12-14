@@ -9,6 +9,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 import release
 
@@ -57,6 +58,17 @@ class ReleaseChecks(unittest.TestCase):
         for name in files.values():
             self.assertIn(f"/releases/download/v0.5.0/{name}", text)
 
+    def test_only_one_copy_of_each_download_after_a_retry(self):
+        names = {"installer": [], "source": []}
+        rows = [{"name": n} for n in ["source", "installer", "screenshots", "screenshots"]]
+        response = {"total_count": len(rows), "artifacts": rows}
+        self.assertEqual(release.package_inputs(response, names).keys(), names.keys())
+        for change in (rows[:1], rows + rows[:1]):
+            with self.assertRaisesRegex(ValueError, "duplicated or missing"):
+                release.package_inputs({"total_count": len(change), "artifacts": change}, names)
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            release.package_inputs(dict(response, total_count=99), names)
+
     def test_archive_parts(self):
         base = "Runtime-Sources.tar"
         for number in [1, 3]:
@@ -79,6 +91,39 @@ class ReleaseChecks(unittest.TestCase):
         item.write_bytes(b"modified")
         with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
             release.verify_files(self.root, [item.name], True)
+
+    def test_runtime_source_inventories(self):
+        files = {"RUNTIME-SOURCES.json": b"{}", "BUILDING.txt": b"Build instructions",
+                 "sources/Qt/example.tar.xz": b"source", "runtime-manifest-arm64.json": b"[]"}
+        files["SHA256SUMS"] = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
+                                      for name, data in files.items()).encode()
+        windows = self.root / "Windows.zip"
+        mac = self.root / "Mac.tar"
+
+        def pack():
+            with zipfile.ZipFile(windows, "w") as archive:
+                for name, data in files.items():
+                    archive.writestr(name, data)
+            with tarfile.open(mac, "w") as archive:
+                for name, data in files.items():
+                    entry = tarfile.TarInfo(f"Mac/{name}")
+                    entry.size = len(data)
+                    archive.addfile(entry, io.BytesIO(data))
+
+        pack()
+        release.verify_runtime_sources([windows])
+        release.verify_runtime_sources([mac], "arm64")
+        pieces = [self.root / f"Mac.tar.part{n:03}" for n in (1, 2)]
+        pieces[0].write_bytes(mac.read_bytes()[:777])
+        pieces[1].write_bytes(mac.read_bytes()[777:])
+        release.verify_runtime_sources(pieces, "arm64")
+        with self.assertRaisesRegex(ValueError, "x86_64"):
+            release.verify_runtime_sources([mac], "x86_64")
+        files["sources/Qt/example.tar.xz"] = b"changed"
+        pack()
+        for paths, cpu in [([windows], None), ([mac], "arm64")]:
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                release.verify_runtime_sources(paths, cpu)
 
     def test_uploaded_bytes(self):
         files = {"first": (10, "a" * 64), "second": (13, "b" * 64)}

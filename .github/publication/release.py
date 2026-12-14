@@ -177,6 +177,48 @@ def mac_parts(folder, base):
     return names
 
 
+def verify_runtime_sources(paths, cpu=None):
+    """Compare every library source and build recipe with the builder's inventory."""
+    expected, actual = {}, {}
+    seen = set()
+
+    def check(name, stream):
+        require(name and name not in seen, f"Duplicate source entry: {name}")
+        seen.add(name)
+        if name == "SHA256SUMS":
+            for line in stream.read().decode("utf-8").splitlines():
+                digest, path = line.split("  ", 1)
+                require(path not in expected, f"Repeated checksum for {path}")
+                expected[path] = digest
+        else:
+            actual[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+
+    if cpu:
+        prefix = paths[0].name.split(".tar")[0] + "/"
+        with tempfile.TemporaryFile() as joined:
+            if len(paths) > 1:
+                for part in paths:
+                    with part.open("rb") as source:
+                        shutil.copyfileobj(source, joined, 1024 * 1024)
+                joined.seek(0)
+            with tarfile.open(paths[0], fileobj=joined if len(paths) > 1 else None) as archive:
+                for item in archive:
+                    if item.isdir():
+                        continue
+                    require(item.isfile() and item.name.startswith(prefix), f"Unexpected Mac source: {item.name}")
+                    with archive.extractfile(item) as source:
+                        check(item.name[len(prefix):], source)
+        require(f"runtime-manifest-{cpu}.json" in actual, f"Missing {cpu} library list.")
+    else:
+        with zipfile.ZipFile(paths[0]) as archive:
+            for item in archive.infolist():
+                with archive.open(item) as source:
+                    check(item.filename, source)
+    require({"BUILDING.txt", "RUNTIME-SOURCES.json"} <= actual.keys() and actual == expected,
+            f"The library sources differ from the inventory in {paths[0].name}.")
+    print(f"Verified {len(actual)} files inside {paths[0].name}.")
+
+
 def verify_source(archive, revision, linux=False):
     prefix = "sources/manifest/source/" if linux else f"prettyfinder-{revision[:12]}/"
     with tarfile.open(archive, "r:*") as stream:
@@ -193,10 +235,19 @@ def verify_source(archive, revision, linux=False):
                         f"Archived source differs: {path}")
 
 
+def package_inputs(artifacts, targets):
+    require(artifacts["total_count"] == len(artifacts["artifacts"]), "Incomplete list of downloads.")
+    # A repeated test may save another set of screenshots under the same name.
+    # Each package and source archive must still have exactly one origin.
+    inputs = [row for row in artifacts["artifacts"] if row["name"] in targets]
+    by_name = {row["name"]: row for row in inputs}
+    require(len(inputs) == len(by_name) and by_name.keys() == targets.keys(),
+            "A release download is duplicated or missing.")
+    return by_name
+
+
 def collect(version, revision, run):
     artifacts = api(f"actions/runs/{run}/artifacts?per_page=100")
-    by_name = {row["name"]: row for row in artifacts["artifacts"]}
-    require(artifacts["total_count"] == len(by_name), "Duplicated artifacts or incomplete list.")
     bsd14, bsd15, linux, windows, mac = downloads(version).values()
     source = source_name(version, revision)
     targets = {
@@ -209,6 +260,7 @@ def collect(version, revision, run):
         "macos-packages-arm64-runtime-sources": [],
         "macos-packages-x86_64-runtime-sources": [],
     }
+    by_name = package_inputs(artifacts, targets)
     DIST.mkdir()
     for artifact, names in targets.items():
         print(f"Checking {artifact}", flush=True)
@@ -218,6 +270,7 @@ def collect(version, revision, run):
             if not names:
                 cpu = artifact.split("-")[2]
                 names = mac_parts(folder, f"PrettyFinder-{version}-macOS-{cpu}-Runtime-Sources.tar")
+                verify_runtime_sources([folder / name for name in names], cpu)
             verify_files(folder, names, artifact.startswith("prettyfinder-") or artifact == "flatpak-packages")
             if artifact.startswith("prettyfinder-freebsd-"):
                 verify_freebsd(folder / names[0], folder / names[1], version, revision, artifact.split("-")[2])
@@ -227,9 +280,7 @@ def collect(version, revision, run):
             elif artifact == "flatpak-packages":
                 verify_source(folder / names[1], revision, linux=True)
             elif artifact == "windows-packages":
-                with zipfile.ZipFile(folder / names[1]) as archive:
-                    require({"RUNTIME-SOURCES.json", "SHA256SUMS"} <= set(archive.namelist())
-                            and archive.testzip() is None, "Incomplete Windows library sources.")
+                verify_runtime_sources([folder / names[1]])
             for name in names:
                 (folder / name).rename(DIST / name)
     write_checksums(DIST / "SHA256SUMS", {f.name: sha256(f) for f in DIST.iterdir()})
