@@ -58,6 +58,39 @@ class ReleaseChecks(unittest.TestCase):
         for name in files.values():
             self.assertIn(f"/releases/download/v0.5.0/{name}", text)
 
+    def test_only_a_queue_cancellation_can_resume_on_another_mac(self):
+        source = self.plan["source"]
+        build = self.plan["run"]
+        completed = [{"name": "Build and test on " + cpu, "conclusion": "success"}
+                     for cpu in ("x86_64", "arm64")]
+        completed += [{"name": f"Platform {n}", "conclusion": "success"} for n in range(11)]
+        image = {"name": "macos / " + release.ASSEMBLE, "conclusion": "cancelled", "steps": []}
+        skipped = {"name": release.INSTALL + "Mac", "conclusion": "skipped"}
+        original = completed + [image, skipped]
+        mac = {"head_sha": "b" * 40, "head_branch": "development", "event": "push",
+               "head_repository": {"full_name": release.REPOSITORY},
+               "path": release.MAC_WORKFLOW, "conclusion": "success"}
+        jobs = [{"name": release.ASSEMBLE, "labels": ["macos-15-intel"], "conclusion": "success"}]
+        jobs += [{"name": release.INSTALL + runner + " Mac", "labels": [runner], "conclusion": "success"}
+                 for runner in ("macos-15-intel", "xcode-27")]
+        with patch.object(release, "api", return_value=mac), patch.object(release, "jobs_for", return_value=jobs), \
+                patch.object(release, "command", return_value=json.dumps(self.plan)) as request, \
+                patch.object(subprocess, "run"):
+            def check():
+                return release.verify_mac_recovery(source, build, original, 4568)
+
+            self.assertEqual(check(), (4568, mac["head_sha"]))
+            self.assertIn("/runs/4568", release.notes(self.version, source, build, check()))
+            for item, field, value in [(image, "steps", [{"name": "Build"}]),
+                                       (completed[0], "conclusion", "failure"), (jobs[2], "conclusion", "skipped"),
+                                       (jobs[1], "labels", ["xcode-27"]), (mac, "conclusion", "failure"),
+                                       (mac, "path", "elsewhere.yml")]:
+                with patch.dict(item, {field: value}), self.assertRaises(ValueError):
+                    check()
+            request.return_value = json.dumps(dict(self.plan, source="c" * 40))
+            with self.assertRaisesRegex(ValueError, "different inputs"):
+                check()
+
     def test_only_one_copy_of_each_download_after_a_retry(self):
         names = {"installer": [], "source": []}
         rows = [{"name": n} for n in ["source", "installer", "screenshots", "screenshots"]]

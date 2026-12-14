@@ -23,6 +23,11 @@ API = f"repos/{REPOSITORY}"
 CANDIDATE = Path(".github/release.json")
 DIST = Path("dist")
 RECEIPT = "PrettyFinder-build.sigstore.json"
+MAC_INSTALLER = "macos-packages-universal-installer"
+MAC_REQUEST = ".github/mac-source.json"
+MAC_WORKFLOW = ".github/workflows/mac-installer.yml"
+ASSEMBLE = "Combine the Intel and Apple silicon builds into a universal disk image"
+INSTALL = "Test the downloaded disk image on a clean "
 FAMILIES = {"14.4": "14", "15.1": "15"}
 
 
@@ -39,6 +44,41 @@ def api(path):
     return json.loads(command("gh", "api", f"{API}/{path}"))
 
 
+def jobs_for(run):
+    page = api(f"actions/runs/{run}/jobs?per_page=100")
+    require(page["total_count"] == len(page["jobs"]), "Incomplete list of test jobs.")
+    return page["jobs"]
+
+
+def verify_mac_recovery(revision, run, original, recovery):
+    """Only a cancellation before disk assembly can be completed in a separate run."""
+    completed = [j for j in original if j["conclusion"] == "success"]
+    cancelled = [j for j in original if j["conclusion"] == "cancelled"]
+    skipped = [j for j in original if j["conclusion"] == "skipped"]
+    require(len(original) == 15 and len(completed) == 13 and len(cancelled) == len(skipped) == 1
+            and cancelled[0]["name"].endswith(ASSEMBLE) and not cancelled[0]["steps"]
+            and INSTALL in skipped[0]["name"]
+            and all(any(j["name"].endswith("Build and test on " + cpu) for j in completed)
+                    for cpu in ("arm64", "x86_64")), "Unexpected failure in the original build.")
+    require(type(recovery) is int and recovery > 0 and recovery != run, "Invalid Mac packaging run.")
+    mac = api(f"actions/runs/{recovery}")
+    commit = mac["head_sha"]
+    require(mac["head_repository"]["full_name"] == REPOSITORY and mac["path"] == MAC_WORKFLOW
+            and mac["head_branch"] == "development" and mac["conclusion"] == "success"
+            and mac["event"] == "push", "Unverified Mac packaging run.")
+    subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], check=True)
+    request = json.loads(command("git", "show", f"{commit}:{MAC_REQUEST}"))
+    require(request["source"] == revision and request["run"] == run,
+            "The Mac installer used different inputs.")
+    jobs = jobs_for(recovery)
+    expected = {ASSEMBLE: "macos-15-intel", INSTALL + "macos-15-intel Mac": "macos-15-intel",
+                INSTALL + "xcode-27 Mac": "xcode-27"}
+    require(len(jobs) == 3 and {j["name"] for j in jobs} == expected.keys()
+            and all(j["conclusion"] == "success" and expected[j["name"]] in j["labels"] for j in jobs),
+            "The Mac disk must pass assembly and both clean installation tests.")
+    return recovery, commit
+
+
 def candidate():
     plan = json.loads(CANDIDATE.read_text())
     version, revision, run = plan["version"], plan["source"], plan["run"]
@@ -51,16 +91,21 @@ def candidate():
     subprocess.run(["git", "merge-base", "--is-ancestor", revision, "HEAD"], check=True)
     permitted = {"README.md", "BETTER_AGENTS.md", str(CANDIDATE), ".github/workflows/release.yml",
                  ".github/publication/release.py", ".github/publication/test_release.py"}
+    if "mac_run" in plan:
+        permitted.update({MAC_REQUEST, MAC_WORKFLOW, ".github/workflows/build.yml", ".github/workflows/macos.yml"})
     changed = set(command("git", "diff", "--name-only", revision, "HEAD").splitlines())
     require(changed <= permitted, f"Application or packaging changed after testing: {changed - permitted}")
     build = api(f"actions/runs/{run}")
     require(build["head_sha"] == revision and build["head_branch"] == "development"
             and build["head_repository"]["full_name"] == REPOSITORY
-            and build["path"] == ".github/workflows/build.yml" and build["conclusion"] == "success",
-            "The specified build did not complete successfully on the requested revision.")
-    jobs = api(f"actions/runs/{run}/jobs?per_page=100")
-    require(jobs["total_count"] == len(jobs["jobs"]) and len(jobs["jobs"]) >= 16
-            and all(job["conclusion"] == "success" for job in jobs["jobs"]),
+            and build["path"] == ".github/workflows/build.yml",
+            "The specified build does not match the requested revision.")
+    jobs = jobs_for(run)
+    if "mac_run" in plan:
+        require(build["conclusion"] == "failure", "Check the interrupted run before recovering it.")
+        return version, revision, run, verify_mac_recovery(revision, run, jobs, plan["mac_run"])
+    require(build["conclusion"] == "success" and len(jobs) >= 16
+            and all(job["conclusion"] == "success" for job in jobs),
             "A release needs a complete run including the installation tests. Check for skipped jobs.")
     return version, revision, run
 
@@ -246,7 +291,7 @@ def package_inputs(artifacts, targets):
     return by_name
 
 
-def collect(version, revision, run):
+def collect(version, revision, run, mac_run=None):
     artifacts = api(f"actions/runs/{run}/artifacts?per_page=100")
     bsd14, bsd15, linux, windows, mac = downloads(version).values()
     source = source_name(version, revision)
@@ -256,17 +301,24 @@ def collect(version, revision, run):
         "prettyfinder-freebsd-15.1-amd64": [bsd15, "CONTENTS.sha256"],
         "flatpak-packages": [linux, f"PrettyFinder-{version}-Linux-Flatpak-Sources.tar.xz"],
         "windows-packages": [windows, windows.replace("Setup.exe", "Runtime-Sources.zip")],
-        "macos-packages-universal-installer": [mac],
+        MAC_INSTALLER: [mac],
         "macos-packages-arm64-runtime-sources": [],
         "macos-packages-x86_64-runtime-sources": [],
     }
-    by_name = package_inputs(artifacts, targets)
+    origins = {name: (run, revision) for name in targets}
+    if mac_run:
+        origins[MAC_INSTALLER] = mac_run
+        by_name = package_inputs(artifacts, {k: v for k, v in targets.items() if k != MAC_INSTALLER})
+        mac_assets = api(f"actions/runs/{mac_run[0]}/artifacts?per_page=100")
+        by_name.update(package_inputs(mac_assets, {MAC_INSTALLER: [mac]}))
+    else:
+        by_name = package_inputs(artifacts, targets)
     DIST.mkdir()
     for artifact, names in targets.items():
         print(f"Checking {artifact}", flush=True)
         with tempfile.TemporaryDirectory(dir=".") as scratch:
             folder = Path(scratch)
-            fetch(by_name[artifact], folder, run, revision)
+            fetch(by_name[artifact], folder, *origins[artifact])
             if not names:
                 cpu = artifact.split("-")[2]
                 names = mac_parts(folder, f"PrettyFinder-{version}-macOS-{cpu}-Runtime-Sources.tar")
@@ -287,10 +339,14 @@ def collect(version, revision, run):
     print((DIST / "SHA256SUMS").read_text())
 
 
-def notes(version, revision, run):
+def notes(version, revision, run, mac_run=None):
     url = f"https://github.com/{REPOSITORY}"
     base = f"{url}/releases/download/v{version}/"
     rows = "\n".join(f"| {os_name} | [{name}]({base}{name}) |" for os_name, name in downloads(version).items())
+    tests = f"[Build and installation tests]({url}/actions/runs/{run})"
+    if mac_run:
+        tests = (f"[Native builds and tests]({url}/actions/runs/{run}) · "
+                 f"[Universal Mac installer and both clean installations]({url}/actions/runs/{mac_run[0]})")
     return f"""Pretty Finder™ searches the documents on your computer and shows each match in context. You can use the application in English or Spanish.
 
 This first release succeeds Hello Needle. You can pause a search and resume it where you left off. The search engine reads Word 97–2003 documents directly and uses the embedded AcWrd2Tx library for earlier formats. It reports uncertain recoveries in Details. There is no separate Word utility to install.
@@ -301,7 +357,7 @@ This first release succeeds Hello Needle. You can pause a search and resume it w
 | --- | --- |
 {rows}
 
-[Installation and search guide]({url}/blob/{revision}/README.md#install-pretty-finder) · [SHA-256 checksums]({base}SHA256SUMS) · [Build and installation tests]({url}/actions/runs/{run})
+[Installation and search guide]({url}/blob/{revision}/README.md#install-pretty-finder) · [SHA-256 checksums]({base}SHA256SUMS) · {tests}
 
 Windows 11 on Arm runs the x64 installer through emulation. The Mac app has a local signature and has not been notarized by Apple. The Linux download is a Flatpak for x86_64.
 
@@ -327,7 +383,7 @@ def verify_uploaded(files, assets, complete=True):
                 f"GitHub reports different contents for {name}.")
 
 
-def publish(version, revision, run):
+def publish(version, revision, run, mac_run=None):
     tag = "v" + version
     inventory = read_checksums(DIST / "SHA256SUMS")
     require(set(downloads(version).values()) <= inventory.keys() and source_name(version, revision) in inventory,
@@ -345,7 +401,7 @@ def publish(version, revision, run):
         require(len(matches) <= 1, "Several releases use the same tag.")
         return matches[0] if matches else None
 
-    text = notes(version, revision, run)
+    text = notes(version, revision, run, mac_run)
     title = f"Pretty Finder™ {version}"
     path = Path("release-notes.md")
     path.write_text(text, encoding="utf-8")

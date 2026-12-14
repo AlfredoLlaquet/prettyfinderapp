@@ -68,17 +68,19 @@ The [first](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49258
 
 The [Mac installer workflow](.github/workflows/mac-installer.yml) now assembles the disk on Intel. The usual build passes both native applications to that workflow. After a queue cancellation, committing the original build number and source commit in `.github/mac-source.json` starts only the three remaining jobs. Verify the SHA-256 digests of both native archives, check out their exact source commit and run the original packaging script. Test the same disk image on a clean Intel Mac and a clean Apple silicon Mac. Retain the successful native builds. Never reuse a build from a different application revision.
 
+[Mac packaging and clean installation run 49272708577](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49272708577) at `7b45e7042bfedffacb945075adc06bd1ecf5ef37` completed all three jobs. The [request](.github/mac-source.json) selected build 49258670128 and source `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. The Intel Mac checked both archive digests and assembled the universal application with that revision’s packaging script. Both clean Macs installed the same disk image and passed the desktop, PDF search and page rendering, Word 97 and Word for DOS tests.
+
 ### How to publish a verified version
 
 The [release workflow](.github/workflows/release.yml) is separate from application builds. After a successful complete build, update `.github/release.json` with the requested `version`, full `source` commit and numeric `run` identifier. Committing that file on the working branch starts publication. Do this only for an authorized release. Pushes that modify only the guide and project record leave both workflows idle.
+
+For the interruption described above, include the numeric `mac_run` in the release request. The publisher requires all 13 earlier successes, a canceled assembly job that never ran a step, a skipped installation and three successful jobs in the designated Mac workflow. It checks the original source and build number against the request in the Mac workflow’s commit. Do not select this option for a failed build or test.
 
 [The publisher](.github/publication/release.py) checks ancestry, changes after the build, native job results and every downloaded Actions archive. It requires exactly one copy of each release input, regardless of how many sets of test screenshots exist. It compares every file in the Windows and Mac source archives with the builders’ checksum lists, verifies the application sources and the contents of both FreeBSD packages, then signs the installers and checksum list using GitHub’s attestation service. The build identifier in that signature refers to the publication workflow. The release tag identifies the source used by the package builders. The two commits may differ in documentation and release tooling. Run `python3 -m unittest discover -s .github/publication` from the repository root with Python 3.11 or newer and zstd installed before changing how assets are checked.
 
 ### Current status
 
-The native applications and their installation evidence are preserved in build 49258670128. The Mac disk image and two clean installations still need to run. Check the recovery run, verify the original and recovered downloads together and publish only when all 16 jobs have succeeded across the two runs. Then check the immutable release, update download links, fast-forward the default branch and put the successor notice at the beginning of both Hello Needle README copies.
-
-[Mac packaging and clean installation run 49272708577](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49272708577) started at `7b45e7042bfedffacb945075adc06bd1ecf5ef37`. The [recovery request](.github/mac-source.json) selects build 49258670128 and its original source. Check the three jobs before selecting any downloads.
+All 16 required jobs passed across builds 49258670128 and 49272708577. The application still matches source `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. Publish the tested packages with their corresponding sources, check the tag and all immutable downloads, update the download links and fast-forward the default branch. Then put the successor notice at the beginning of both Hello Needle README copies.
 
 ## Repository file map
 
