@@ -84,6 +84,8 @@ All 16 required jobs passed across builds 49258670128 and 49272708577. The appli
 
 [Publication run 49273778650](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49273778650) started at `af9117554b3aa96f65ef7e565076c68788bca29b`. Verify every published file before promoting the default branch.
 
+The [first publication attempt](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49273778650/job/151598505633) verified the package inventories, library sources and signatures. GitHub returned HTTP 403 while creating the draft. No release or tag existed afterward. As in Pretty Writer, the branch `release/v0.5.0` now points to the exact source commit `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. Retry only the publication job of run 49273778650. Check its result before changing download links.
+
 ## Repository file map
 
 This edition lists all 216 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
