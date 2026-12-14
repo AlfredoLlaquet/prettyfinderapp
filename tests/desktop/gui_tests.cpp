@@ -23,6 +23,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFontMetricsF>
 #include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -52,6 +53,7 @@
 #include <QTreeWidget>
 #include <QUrl>
 #include <QWidgetItem>
+#include <QtMath>
 
 #include <cstdio>
 #include <functional>
@@ -674,7 +676,7 @@ private slots:
             directory->moveCursor(QTextCursor::End);
             directory->ensureCursorVisible();
             QWidget *visiblePane = orientation == Qt::Vertical ? area->viewport() : split->widget(1);
-            QRect headingRect, pathRect, buttonRect, caretRect;
+            QRect headingRect, pathRect, buttonRect, firstCaretRect, caretRect;
             const bool readable = until([&] {
                 headingRect = QRect(heading->mapTo(window.get(), QPoint()), heading->size());
                 auto *viewport = directory->viewport();
@@ -682,13 +684,16 @@ private slots:
                 // Qt's layout rectangle excludes a native button's transparent shadow margins.
                 buttonRect = QWidgetItem(open).geometry().translated(open->parentWidget()->mapTo(window.get(), QPoint()));
                 caretRect = directory->cursorRect();
+                firstCaretRect = directory->cursorRect(QTextCursor(directory->document()));
+                if (directory->horizontalScrollBar()->value() != 0 ||
+                    firstCaretRect.left() < 0 || caretRect.right() >= viewport->width())
+                    return false;
                 if (orientation == Qt::Vertical) {
                     const auto caret = viewport->mapTo(area->widget(), caretRect.center());
                     area->ensureVisible(caret.x(), caret.y(), 1, caretRect.height() / 2 + 1);
                     // The outer pane scrolls the complete directory. Its first
                     // and last characters both fit inside the directory field.
-                    const QTextCursor first(directory->document());
-                    if (!viewport->rect().adjusted(-2, -2, 2, 2).contains(directory->cursorRect(first)))
+                    if (!viewport->rect().adjusted(0, -2, 0, 2).contains(firstCaretRect))
                         return false;
                 }
                 const QRect visibleCaret(viewport->mapTo(visiblePane, caretRect.topLeft()), caretRect.size());
@@ -699,12 +704,14 @@ private slots:
             });
             if (!readable) {
                 qWarning() << "Preview at width" << width << "title" << headingRect << "directory viewport" << pathRect
-                           << "button" << buttonRect << "end caret inside viewport" << caretRect
-                           << "scroll position" << directory->verticalScrollBar()->value()
+                           << "button" << buttonRect << "first caret" << firstCaretRect << "end caret" << caretRect
+                           << "horizontal scroll" << directory->horizontalScrollBar()->value()
+                           << "of" << directory->horizontalScrollBar()->maximum()
+                           << "vertical scroll" << directory->verticalScrollBar()->value()
                            << "of" << directory->verticalScrollBar()->maximum();
                 VERIFY_OK(guiqa::saveView(*window, QString("preview-geometry-%1").arg(width)));
             }
-            QVERIFY2(readable, "The last directory character must be readable between the title and Open original");
+            QVERIFY2(readable, "Moving to the end of a wrapped directory must leave both edges readable");
             directory->selectAll();
             QCOMPARE(directory->textCursor().selectedText(), directory->toPlainText());
             directory->moveCursor(QTextCursor::Start);
@@ -715,6 +722,28 @@ private slots:
             VERIFY_OK(guiqa::inspectLayout(*window));
         }
         VERIFY_OK(guiqa::saveView(*window, "progress-and-errors-narrow"));
+
+        // Exercise the real read-only field at a wrap boundary, independently
+        // of the random temporary folder name and the platform's font metrics.
+        const auto originalSize = directory->size();
+        const auto originalText = directory->toPlainText();
+        const QFontMetricsF metrics(directory->font(), directory);
+        for (int length = 10; length <= 32; ++length) {
+            const QString part = QLatin1Char('/') + QString(length, QLatin1Char('a'));
+            directory->resize(qCeil(metrics.horizontalAdvance(part)), 6 * directory->fontMetrics().lineSpacing());
+            directory->setPlainText(part + part);
+            directory->moveCursor(QTextCursor::End);
+            directory->ensureCursorVisible();
+            auto *viewport = directory->viewport();
+            const auto first = directory->cursorRect(QTextCursor(directory->document()));
+            const auto last = directory->cursorRect();
+            QCOMPARE(directory->horizontalScrollBar()->value(), 0);
+            QVERIFY(last.top() > first.top());
+            QVERIFY(viewport->rect().contains(first));
+            QVERIFY(viewport->rect().contains(last));
+        }
+        directory->setPlainText(originalText);
+        directory->resize(originalSize);
 
         QVERIFY(unreadable.remove());
         QVERIFY(submit("NoMatchAnywhere", false, docs.path()));
@@ -942,9 +971,30 @@ private slots:
         QCOMPARE(results->topLevelItem(1)->text(0), QStringLiteral("zulu.txt"));
         results->topLevelItem(0)->setExpanded(false);
 
-        query->setFocus();
+        auto focusForShortcut = [&](QWidget *target) {
+#ifdef Q_OS_MACOS
+            // A newly exposed Cocoa window need not be the active window.
+            // Qt dispatches a window shortcut only to the active one.
+            window->raise();
+            window->activateWindow();
+#endif
+            target->setFocus();
+#ifdef Q_OS_MACOS
+            if (!until([&] { return window->isActiveWindow() && target->hasFocus(); }, 5000)) {
+                qWarning() << "Could not focus" << target->objectName() << "for navigation"
+                           << "active window" << QApplication::activeWindow()
+                           << "focused control" << QApplication::focusWidget();
+                return false;
+            }
+#endif
+            return true;
+        };
+        QVERIFY(focusForShortcut(query));
         QTest::keyClick(query, Qt::Key_Down, physicalControl);
-        QVERIFY(until([&] { return selected("alpha.txt", 1); }));
+        QVERIFY2(until([&] { return results->currentItem() == results->topLevelItem(0)->child(0); }),
+                 "Control+Down did not select the first match in alpha.txt");
+        QVERIFY2(until([&] { return selected("alpha.txt", 1); }),
+                 "The first match in alpha.txt was selected but the highlighted preview did not appear");
         QTest::keyClick(query, Qt::Key_F3);
         QVERIFY(until([&] { return selected("alpha.txt", 2); }));
         QTest::keyClick(query, Qt::Key_Down, Qt::AltModifier);
@@ -959,7 +1009,7 @@ private slots:
         QVERIFY(until([&] { return selected("alpha.txt", 1); }));
         QTest::mouseClick(buttons[3], Qt::LeftButton);
         QVERIFY(until([&] { return selected("zulu.txt", 1); }));
-        preview->setFocus();
+        QVERIFY(focusForShortcut(preview));
         QTest::keyClick(preview, Qt::Key_Up, physicalControl);
         QVERIFY(until([&] { return selected("alpha.txt", 1); }));
         results->setCurrentItem(results->topLevelItem(1));

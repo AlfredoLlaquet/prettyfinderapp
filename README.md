@@ -55,7 +55,7 @@ You can keep Hello Needle installed. Pretty Finder has its own program name, ico
 
 ### FreeBSD
 
-In Terminal, run `freebsd-version -u`. Use the first package for FreeBSD 14.4 or 14.5 and the second for FreeBSD 15.1. As root, change to the directory containing the download. For example, if you saved the package in the Downloads folder of the account `maria`, run `cd /home/maria/Downloads`. Substitute your account name for `maria`.
+In Terminal, run `freebsd-version -u`. Choose the FreeBSD 14 package for 14.4 or 14.5. Choose the FreeBSD 15 package for 15.1. As root, change to the directory containing the download. For example, if you saved the package in the Downloads folder of the account `maria`, run `cd /home/maria/Downloads`. Substitute your account name for `maria`.
 
 For FreeBSD 14, run the following command.
 
@@ -75,7 +75,7 @@ The prefix `./` tells `pkg` where to find the downloaded package. It gets any mi
 
 Download the `.flatpak` file. If your system lacks Flatpak, follow the [Flatpak setup instructions for your distribution](https://flatpak.org/setup/). For example, on Ubuntu, open Terminal and run `sudo apt install flatpak`. Sign out and back in if your desktop needs to refresh its applications menu.
 
-Open Terminal in the folder containing the download. If you saved the file in Downloads, enter `cd "$HOME/Downloads"`. Run these commands as your regular account. The first adds Flathub as a source of shared libraries. The second installs the copy of Pretty Finder you downloaded. Accept the question about installing the KDE runtime if Flatpak needs that collection of libraries.
+Open Terminal in the folder containing the download. If you saved the file in Downloads, enter `cd "$HOME/Downloads"`. Run these commands as your regular account. The first adds Flathub as a source of shared libraries. The second installs the copy of Pretty Finder you downloaded. If Flatpak asks to install the KDE runtime, accept. Pretty Finder needs the libraries that come with that runtime.
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -97,7 +97,7 @@ To see the default installation folder, press **Windows+R**, type `%LOCALAPPDATA
 
 Use the same disk image on a Mac with an Intel processor or Apple silicon running macOS 15 or later. Open `PrettyFinder-0.5.0-macOS-Universal.dmg`. Drag **Pretty Finder** onto the **Applications** shortcut. Eject the disk image, open **Applications**, and double-click **Pretty Finder**.
 
-The app carries a local signature. Apple has neither issued a Developer ID signature for this copy nor notarized it. If macOS prevents you from opening the application, check where you obtained the download and read [Apple’s explanation of the warning](https://support.apple.com/en-us/102445).
+Pretty Finder carries a local signature. It has no Developer ID signature or Apple notarization. If macOS prevents you from opening the application, check where you obtained the download and read [Apple’s explanation of the warning](https://support.apple.com/en-us/102445).
 
 ### Check a download
 
@@ -111,7 +111,7 @@ Download `SHA256SUMS` from the [release page](https://github.com/AlfredoLlaquet/
 | Windows | `(Get-FileHash .\PrettyFinder-0.5.0-Windows-x64-Setup.exe -Algorithm SHA256).Hash` |
 | macOS | `shasum -a 256 PrettyFinder-0.5.0-macOS-Universal.dmg` |
 
-The two numbers must match. Capitalization makes no difference. If any digit differs, discard the download and get a fresh copy from the release page.
+Compare the result with the number beside your filename in `SHA256SUMS`. Ignore the difference between uppercase and lowercase letters. If any other character differs, discard the download and get a fresh copy from the release page.
 
 ### Update or remove the application
 
@@ -171,6 +171,8 @@ The four arrow buttons below **Results** work as soon as the first match appears
 | Previous match | Shift+F3 or Alt+Up | Preceding occurrence, even in another file |
 | Previous document | Ctrl+Up | First match in the preceding file |
 
+On a Mac, use **Control** for the document shortcuts in the table and **Option** for Alt. If macOS uses the same shortcut, click the corresponding arrow button.
+
 **Copy match** copies the entire occurrence, even if the list shows only a few words. When a match is too long to display at once, Pretty Finder shows it in parts and offers **Save match…**. Choose a filename and folder you can write to. The original document stays untouched.
 
 ### Documents and previews
@@ -192,11 +194,11 @@ Pretty Finder reads Word 97–2003 files directly. The embedded AcWrd2Tx 0.0.2 l
 
 **Check recovered passages against the original before quoting them.** Older versions of Word could keep deleted or hidden writing in the document. Accents, symbols, and the order of the paragraphs can also be uncertain.
 
-**Files scanned** counts the files examined after your filters apply. The count includes files with no searchable text, such as videos and image-only PDFs. A **warning** means the reader recovered text with a qualification, even when your search found no match. An **error** means a file could not be opened or processed. Click **Details…** to read or copy the filenames and reasons. The search continues with the remaining files.
+**Files scanned** counts the files examined after your filters apply. The count includes files with no searchable text, such as videos and image-only PDFs. A **warning** means the reader recovered text but some of it may be missing or inaccurate. You can get a warning even if the reader found no matches. An **error** means a file could not be opened or processed. Click **Details…** to read or copy the filenames and reasons. The search continues with the remaining files.
 
 ### Adjust search speed
 
-Choose **File → Settings…**. Each worker searches one file at a time. **Automatic** normally uses half the available logical processors. With eight, that means four workers. Searching one large manuscript still uses one worker. On a mechanical disk, fewer workers may save time by reducing the movement of the drive heads.
+Choose **File → Settings…**. A worker is the part of the program that searches one file at a time. More workers let Pretty Finder search more files at once. **Automatic** normally uses half the available logical processors. With eight, that means four workers. Searching one large manuscript still uses one worker. On a mechanical disk, fewer workers may save time by reducing the movement of the drive heads.
 
 Under **Advanced**, **Simultaneous PDF conversions** limits how many workers can run the PDF tools at once. The default is two, or one if you have a single worker. Pretty Finder also checks available memory. New settings apply to the next search.
 

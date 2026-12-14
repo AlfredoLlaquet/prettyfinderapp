@@ -92,7 +92,9 @@ public:
         setWordWrapMode(QTextOption::WrapAnywhere);
         setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-        document()->setDocumentMargin(0);
+        // A line can end exactly at the viewport edge. Reserve space for
+        // the caret so End cannot pan a wrapped path behind the left edge.
+        document()->setDocumentMargin(textMargin);
         viewport()->setAutoFillBackground(false);
         // The preferred height follows the width, while a short pane can scroll
         // the path through one full line. Qt treats widget height-for-width
@@ -108,7 +110,7 @@ public:
         }
         updateGeometry();
     }
-    int lineHeight() const { return fontMetrics().height() + 2; }
+    int lineHeight() const { return fontMetrics().height() + 2 * textMargin; }
     int heightForWidth(int width) const override {
         QTextLayout layout(toPlainText(), font(), this);
         QTextOption options;
@@ -119,11 +121,11 @@ public:
         for (;;) {
             auto line = layout.createLine();
             if (!line.isValid()) break;
-            line.setLineWidth(qMax(1, width - 2));
+            line.setLineWidth(qMax(1, width - 2 * textMargin));
             height += line.height();
         }
         layout.endLayout();
-        return qMax(fontMetrics().height(), qCeil(height)) + 2;
+        return qMax(fontMetrics().height(), qCeil(height)) + 2 * textMargin;
     }
     QSize sizeHint() const override {
         if (!insideScrollArea) return {0, heightForWidth(width())};
@@ -131,7 +133,7 @@ public:
         qreal blocks = 0;
         for (auto block = document()->begin(); block.isValid(); block = block.next())
             blocks += blockBoundingRect(block).height();
-        return {0, qMax(heightForWidth(viewport()->width()), qCeil(blocks) + 2)};
+        return {0, qMax(heightForWidth(viewport()->width()), qCeil(blocks) + 2 * textMargin)};
     }
     QSize minimumSizeHint() const override {
         return insideScrollArea ? sizeHint() : QSize(0, lineHeight());
@@ -142,6 +144,7 @@ protected:
         if (event->size().width() != event->oldSize().width()) updateGeometry();
     }
 private:
+    static constexpr int textMargin = 1;
     bool insideScrollArea = false;
 };
 
