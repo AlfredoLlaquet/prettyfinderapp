@@ -88,6 +88,8 @@ All 16 required jobs passed across builds 49258670128 and 49272708577. The appli
 
 The [first publication attempt](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49273778650/job/151598505633) verified the package inventories, library sources and signatures. GitHub returned HTTP 403 while creating the draft. No release or tag existed afterward. As in Pretty Writer, the branch `release/v0.5.0` now points to the exact source commit `282eea40ca9e61bb3eb76a763f57a80651ba7c46`. [The second attempt](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49273778650/job/151600505883) created draft 481528544. The immediate check did not confirm the draft, so the publisher stopped before uploading anything. A separate read of the draft verified the title, tag, source, status, exact release notes and empty file list. All ten package and source digests matched the first attempt. Eleven local tests of the publisher passed, including delayed visibility and rejection of the wrong draft number. Resume draft 481528544 and verify the downloads.
 
+[Publication run 49275088084](https://github.com/AlfredoLlaquet/prettyfinderapp/actions/runs/49275088084) at `a7bfe2682ea9f392219a39b429416911665fbb02` uses draft 481528544. Check the immutable release, all asset digests and the source tag before updating the guide.
+
 ## Repository file map
 
 This edition lists all 216 tracked files. Each link opens the file in this revision of Pretty Finder. Generated packages, individual test captures and build directories are outside the source tree.
